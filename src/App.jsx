@@ -76,15 +76,21 @@ export default function App() {
   ).toFixed(2);
 
   // Navigation Items
+  const [animalsList, setAnimalsList] = useState([]);
+  const [monthExpensesList, setMonthExpensesList] = useState([]);
+  const [annualFinSummary, setAnnualFinSummary] = useState({ sales: 0, opex: 0 });
+
+  const treatmentAnimalsCount = animalsList.filter((a) => a.status === 'Under Treatment').length;
+
   const navItems = [
     { id: 'Dashboard', label: 'Dashboard', icon: LayoutDashboard, target: '#top-dashboard', badge: null },
-    { id: 'Buffalo Management', label: 'Buffalo Management', icon: Shield, target: null, badge: '64 Head' },
+    { id: 'Buffalo Management', label: 'Buffalo Management', icon: Shield, target: null, badge: `${animalsList.length} Head` },
     { id: 'Daily Milk Collection', label: 'Daily Milk Collection', icon: Droplets, target: null, badge: 'Daily Sheet' },
     { id: 'Milk Sales & Dispatch', label: 'Milk Sales & Dispatch', icon: IndianRupee, target: null, badge: 'Buyers' },
     { id: 'Expense Management', label: 'Expense Management', icon: Receipt, target: null, badge: 'OPEX' },
-    { id: 'Shift Milking', label: 'Shed Shift Milking', icon: Activity, target: '#shift-milking', badge: 'AM' },
-    { id: 'Food & OPEX', label: 'Feed & OPEX', icon: Boxes, target: '#feed-runway', badge: 'Alert' },
-    { id: 'Breeding & Health', label: 'Breeding & Health', icon: HeartPulse, target: '#breeding-health', badge: '3' },
+    { id: 'Shift Milking', label: 'Shed Shift Milking', icon: Activity, target: '#shift-milking', badge: activeShift },
+    { id: 'Food & OPEX', label: 'Feed & OPEX', icon: Boxes, target: '#feed-runway', badge: `${monthExpensesList.filter(e => e.category === 'Feed & Nutrition').length}` },
+    { id: 'Breeding & Health', label: 'Breeding & Health', icon: HeartPulse, target: '#breeding-health', badge: `${treatmentAnimalsCount}` },
   ];
 
   const [dashboardSummary, setDashboardSummary] = useState({
@@ -109,7 +115,13 @@ export default function App() {
 
   const refreshDashboard = (month = dashboardMonth) => {
     setDashboardError('');
-    api.getDashboardSummary(month).then((summary) => {
+    Promise.all([
+      api.getDashboardSummary(month),
+      api.getAnimals(),
+      api.getExpenses(month),
+      api.getExpenses('2026-ALL'),
+      api.getSales('ALL')
+    ]).then(([summary, animalsData, mExpensesData, allExpData, allSalesData]) => {
       if (summary) {
         setDashboardSummary({
           herdCount: summary.herdCount || 0,
@@ -133,6 +145,11 @@ export default function App() {
           ]);
         }
       }
+      if (Array.isArray(animalsData)) setAnimalsList(animalsData);
+      if (Array.isArray(mExpensesData)) setMonthExpensesList(mExpensesData);
+      const totalYearOpex = Array.isArray(allExpData) ? allExpData.reduce((s, e) => s + (Number(e.amount) || 0), 0) : 0;
+      const totalYearSales = Array.isArray(allSalesData) ? allSalesData.reduce((s, x) => s + (Number(x.totalAmount) || 0), 0) : 0;
+      setAnnualFinSummary({ sales: totalYearSales, opex: totalYearOpex });
     }).catch((err) => {
       setDashboardError(err.message || 'Could not reach backend API');
     });
@@ -656,25 +673,26 @@ export default function App() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 font-semibold">
-                    Combined Herd (92 Head) • {activeDayData.dateLabel}
+                    Combined Herd ({animalsList.length} Head) • {activeDayData.dateLabel}
                   </p>
                   <div className="space-y-1.5 pt-1">
                     <div className="flex items-center justify-between bg-orange-50/70 border border-orange-200/70 px-2.5 py-1.5 rounded-xl text-[11px]">
-                      <span className="font-bold text-orange-950">🐃 Buffalo (64)</span>
-                      <span className="font-black text-[#E65100]">{activeDayData.buffaloL} L • 7.8% Fat</span>
+                      <span className="font-bold text-orange-950">🐃 Buffalo ({animalsList.length})</span>
+                      <span className="font-black text-[#E65100]">{activeDayData.buffaloL} L</span>
                     </div>
                     <div className="flex items-center justify-between bg-blue-50/70 border border-blue-200/70 px-2.5 py-1.5 rounded-xl text-[11px]">
-                      <span className="font-bold text-blue-950">🐄 Cow (28)</span>
-                      <span className="font-black text-blue-700">{activeDayData.cowL} L • 4.4% Fat</span>
+                      <span className="font-bold text-blue-950">🐄 Cow</span>
+                      <span className="font-black text-blue-700">{activeDayData.cowL} L</span>
                     </div>
                   </div>
                 </div>
 
-                {/* 7-Day Interactive Collection Chart (Oct 21 – Oct 27) */}
+                {/* 7-Day Interactive Collection Chart */}
                 <div className="sm:col-span-7 flex items-end justify-between px-2 pt-7 pb-1 relative h-40 bg-slate-50/70 rounded-2xl border border-slate-200/60">
                   {weekData.map((item, idx) => {
                     const isSelected = idx === selectedDayIdx;
-                    const heightPercent = Math.round(((item.yieldL - 440) / 50) * 100);
+                    const maxYield = Math.max(...weekData.map((w) => w.yieldL), 1);
+                    const heightPercent = item.yieldL > 0 ? Math.round((item.yieldL / maxYield) * 100) : 6;
 
                     return (
                       <div 
@@ -695,7 +713,7 @@ export default function App() {
                               ? 'bg-gradient-to-t from-[#E65100] to-[#FF5722] shadow-sm' 
                               : 'bg-slate-300 group-hover:bg-slate-400'
                           }`}
-                          style={{ height: `${Math.max(heightPercent, 25)}%` }}
+                          style={{ height: `${Math.max(heightPercent, 6)}%` }}
                         />
                         <button
                           type="button"
@@ -705,7 +723,7 @@ export default function App() {
                           }`}
                         >
                           <span>{item.dateLabel.split(' ')[0]}</span>
-                          <span className="text-[8px] opacity-75">Oct</span>
+                          <span className="text-[8px] opacity-75">{item.dateLabel.split(' ')[1] || dashboardMonthLabel.split(' ')[0]}</span>
                         </button>
                       </div>
                     );
@@ -719,7 +737,7 @@ export default function App() {
                 Shift Sync ({activeDayData.dateLabel}): <strong className="text-amber-700">☀️ AM ({activeDayData.amL} L)</strong> + <strong className="text-indigo-700">🌙 PM ({activeDayData.pmL} L)</strong>
               </span>
               <span className="font-bold text-emerald-700 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Oct Avg: 474.7 L/day (27 Days Logged)
+                <CheckCircle2 className="w-3.5 h-3.5" /> {dashboardMonthLabel} Total: {dashboardSummary.totalMilkL.toFixed(1)} L
               </span>
             </div>
           </div>
@@ -738,66 +756,62 @@ export default function App() {
               </div>
 
               <div className="space-y-2.5">
-                {/* Buffalo #104 */}
-                <div className="border border-slate-200/80 rounded-xl p-3 bg-slate-50/50">
-                  <div className="flex items-center justify-between cursor-pointer" onClick={() => setExpandedBuffalo(expandedBuffalo === 104 ? null : 104)}>
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#FF5722] text-white font-bold text-[11px] flex items-center justify-center">
-                        #104
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <h3 className="font-bold text-xs text-slate-900">Buffalo #104 (Murrah)</h3>
-                          <span className="bg-[#181A1E] text-white text-[9px] font-semibold px-1.5 py-0.2 rounded-full">High</span>
+                {animalsList.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-slate-400 bg-slate-50/70 rounded-xl border border-slate-200/60">
+                    <p className="font-bold text-slate-600">No producers registered yet</p>
+                    <p className="mt-0.5">Add buffaloes in Buffalo Management to see top yields.</p>
+                  </div>
+                ) : (
+                  [...animalsList]
+                    .sort((a, b) => (b.yieldDaily || 0) - (a.yieldDaily || 0))
+                    .slice(0, 3)
+                    .map((animal) => {
+                      const isAlert = animal.statusType === 'alert';
+                      const isExpanded = expandedBuffalo === animal.id;
+                      return (
+                        <div
+                          key={animal.id}
+                          className={`border rounded-xl p-3 cursor-pointer transition-colors ${
+                            isAlert ? 'border-amber-200 bg-amber-50/50 hover:bg-amber-100/50' : 'border-slate-200/80 bg-slate-50/50'
+                          }`}
+                          onClick={() => isAlert ? setShowStripTestModal(true) : setExpandedBuffalo(isExpanded ? null : animal.id)}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className={`w-7 h-7 rounded-lg text-white font-bold text-[11px] flex items-center justify-center ${
+                                isAlert ? 'bg-[#181A1E]' : 'bg-[#FF5722]'
+                              }`}>
+                                #{animal.id}
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-1.5">
+                                  <h3 className="font-bold text-xs text-slate-900">{animal.name} ({animal.breed})</h3>
+                                  <span className={`text-[9px] font-semibold px-1.5 py-0.2 rounded-full ${
+                                    isAlert ? 'bg-amber-200 text-amber-900' : 'bg-[#181A1E] text-white'
+                                  }`}>
+                                    {animal.status}
+                                  </span>
+                                </div>
+                                <p className="text-xs font-extrabold text-slate-800">{animal.yieldDaily || 0} L / day</p>
+                              </div>
+                            </div>
+                            {isAlert ? (
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                            ) : (
+                              isExpanded ? <ChevronUp className="w-3.5 h-3.5 text-slate-400" /> : <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                            )}
+                          </div>
+                          {isExpanded && !isAlert && (
+                            <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-slate-500">
+                              <span>Lactation {animal.parity} • {animal.dim} DIM</span>
+                              <span className="font-bold text-[#E65100]">Fat: {animal.fat}%</span>
+                              <span>{animal.stall}</span>
+                            </div>
+                          )}
                         </div>
-                        <p className="text-xs font-extrabold text-slate-800">16.2 L / day</p>
-                      </div>
-                    </div>
-                    {expandedBuffalo === 104 ? <ChevronUp className="w-3.5 h-3.5 text-slate-400" /> : <ChevronDown className="w-3.5 h-3.5 text-slate-400" />}
-                  </div>
-
-                  {expandedBuffalo === 104 && (
-                    <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-slate-500">
-                      <span>Lactation 3 • 62 DIM</span>
-                      <span className="font-bold text-[#E65100]">Fat: 7.8%</span>
-                      <span>Bay A</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Buffalo #078 (Drop Alert) */}
-                <div 
-                  className="border border-amber-200 bg-amber-50/50 rounded-xl p-3 flex items-center justify-between cursor-pointer hover:bg-amber-100/50"
-                  onClick={() => setShowStripTestModal(true)}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-[#181A1E] text-white font-bold text-[11px] flex items-center justify-center">
-                      #078
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <h4 className="font-bold text-xs text-slate-900">Buffalo #078 (Mehsani)</h4>
-                        <span className="bg-amber-200 text-amber-900 text-[9px] font-bold px-1.5 py-0.2 rounded-full">Drop -24%</span>
-                      </div>
-                      <p className="text-xs text-amber-900 font-semibold">5.5 L (Check Udder)</p>
-                    </div>
-                  </div>
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                </div>
-
-                {/* Buffalo #112 */}
-                <div className="border border-slate-200/80 rounded-xl p-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-sky-500 text-white font-bold text-[11px] flex items-center justify-center">
-                      #112
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-xs text-slate-900">Buffalo #112 (Banni)</h4>
-                      <p className="text-xs text-slate-700 font-semibold">15.8 L / day</p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-semibold">Stable</span>
-                </div>
+                      );
+                    })
+                )}
               </div>
             </div>
           </div>
@@ -807,71 +821,76 @@ export default function App() {
         {/* ======================================================================= */}
         {/* ROW 2: SHED MILKERS & LABOR, FEED OPEX STATUS, HERD BREAKDOWN           */}
         {/* ======================================================================= */}
+        {(() => {
+          const totalMonthOpex = monthExpensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+          const laborBills = monthExpensesList.filter((e) => e.category === 'Labor & Salaries');
+          const laborTotal = laborBills.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+          const laborPct = totalMonthOpex > 0 ? ((laborTotal / totalMonthOpex) * 100).toFixed(1) : '0.0';
+
+          const feedBills = monthExpensesList.filter((e) => e.category === 'Feed & Nutrition');
+          const feedTotal = feedBills.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+          const feedPct = totalMonthOpex > 0 ? ((feedTotal / totalMonthOpex) * 100).toFixed(1) : '0.0';
+
+          const inMilkCount = animalsList.filter((a) => a.status === 'Milking').length;
+          const dryCount = animalsList.filter((a) => a.status === 'Dry').length;
+          const dueCount = animalsList.filter((a) => a.status === 'Pregnant & Dry').length;
+          const profitMarginPct = dashboardSummary.totalSalesRevenue > 0
+            ? (((dashboardSummary.totalSalesRevenue - dashboardSummary.totalExpenses) / dashboardSummary.totalSalesRevenue) * 100).toFixed(1)
+            : '0.0';
+          const avgPricePerL = dashboardSummary.totalMilkL > 0
+            ? (dashboardSummary.totalSalesRevenue / dashboardSummary.totalMilkL).toFixed(1)
+            : '0.0';
+
+          return (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           
-          {/* 1. Milkers & Labor (Synced with Labor & Wages ₹69,400) */}
+          {/* 1. Milkers & Labor */}
           <div className="bg-white rounded-[22px] p-5 shadow-sm border border-slate-200/70 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Shed Milkers & Staff</h3>
-                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">₹69,400 / mo</span>
+                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">₹{laborTotal.toLocaleString('en-IN')} / mo</span>
               </div>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <img 
-                      src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=80" 
-                      alt="Rameshbhai" 
-                      className="w-7 h-7 rounded-full object-cover ring-1 ring-slate-200"
-                    />
-                    <div>
-                      <p className="font-bold text-xs text-slate-900">Rameshbhai & Team</p>
-                      <p className="text-[10px] text-slate-400">Daily Labour for Cutting Charo • ₹14,400</p>
-                    </div>
-                  </div>
-                  <button onClick={() => setActiveTab('Expense Management')} className="p-1 rounded-full border border-slate-200 hover:bg-slate-50 text-slate-600" title="View in Expense Ledger">
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+              {laborBills.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  No labor or salary bills recorded for {dashboardMonthLabel}.
                 </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <img 
-                      src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=80" 
-                      alt="Sureshbhai" 
-                      className="w-7 h-7 rounded-full object-cover ring-1 ring-slate-200"
-                    />
-                    <div>
-                      <p className="font-bold text-xs text-slate-900">Sureshbhai & 4 Milkers</p>
-                      <p className="text-[10px] text-slate-400">Monthly Staff Salary • ₹55,000</p>
+              ) : (
+                <div className="space-y-3">
+                  {laborBills.slice(0, 2).map((bill) => (
+                    <div key={bill.id} className="flex items-center justify-between">
+                      <div className="min-w-0 pr-2">
+                        <p className="font-bold text-xs text-slate-900 truncate">{bill.paidTo || bill.item}</p>
+                        <p className="text-[10px] text-slate-400 truncate">{bill.item} • ₹{(bill.amount || 0).toLocaleString('en-IN')}</p>
+                      </div>
+                      <button onClick={() => setActiveTab('Expense Management')} className="p-1 rounded-full border border-slate-200 hover:bg-slate-50 text-slate-600 shrink-0" title="View in Expense Ledger">
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                  </div>
-                  <button onClick={() => setActiveTab('Expense Management')} className="p-1 rounded-full border border-slate-200 hover:bg-slate-50 text-slate-600" title="View in Expense Ledger">
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  ))}
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500 font-semibold">
-              <span>30.9% of Monthly OPEX</span>
-              <span className="text-emerald-700 font-bold">4 Bills Paid</span>
+              <span>{laborPct}% of Monthly OPEX</span>
+              <span className="text-emerald-700 font-bold">{laborBills.length} Bills</span>
             </div>
           </div>
 
-          {/* 2. Feed & Fodder OPEX Summary (Synced with Feed & Fodder ₹97,900) */}
+          {/* 2. Feed & Fodder OPEX Summary */}
           <div className="bg-white rounded-[22px] p-5 shadow-sm border border-slate-200/70 flex flex-col justify-between relative overflow-hidden">
             <div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                  <span className="text-[10px] font-bold text-amber-700 uppercase">Top Cost Center (43.6%)</span>
+                  <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                  <span className="text-[10px] font-bold text-amber-700 uppercase">Feed Cost Share ({feedPct}%)</span>
                 </div>
-                <span className="text-xs font-black text-amber-800">₹97,900</span>
+                <span className="text-xs font-black text-amber-800">₹{feedTotal.toLocaleString('en-IN')}</span>
               </div>
               <h3 className="text-sm font-bold text-slate-900 mt-2">Feed & Fodder (ખોરાક અને ભૂસું)</h3>
-              <p className="text-xs text-slate-600 mt-1">
-                Khod-Bhusu (<strong className="text-slate-900">₹34,000</strong>), Tuver Chunni (<strong className="text-slate-900">₹37,000</strong>) &amp; Charo (<strong className="text-slate-900">₹24,500</strong>).
+              <p className="text-xs text-slate-500 mt-1">
+                {feedBills.length > 0 ? `${feedBills.length} feed bills logged in ${dashboardMonthLabel}.` : `No feed bills recorded for ${dashboardMonthLabel}.`}
               </p>
             </div>
 
@@ -891,39 +910,41 @@ export default function App() {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Herd Breakdown</h3>
-                <span className="text-[10px] font-bold text-slate-500">64🐃 + 28🐄 = 92 Head</span>
+                <span className="text-[10px] font-bold text-slate-500">{animalsList.length} Head</span>
               </div>
 
               <div className="grid grid-cols-3 gap-1 text-center py-2">
                 <div>
                   <p className="text-[10px] text-slate-400 uppercase font-bold">In Milk</p>
-                  <p className="text-xl font-extrabold text-slate-900">68</p>
+                  <p className="text-xl font-extrabold text-slate-900">{inMilkCount}</p>
                 </div>
                 <div className="border-x border-slate-100">
                   <p className="text-[10px] text-slate-400 uppercase font-bold">Dry</p>
-                  <p className="text-xl font-extrabold text-slate-900">16</p>
+                  <p className="text-xl font-extrabold text-slate-900">{dryCount}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] text-slate-400 uppercase font-bold">Due</p>
-                  <p className="text-xl font-extrabold text-slate-900">8</p>
+                  <p className="text-[10px] text-slate-400 uppercase font-bold">Pregnant</p>
+                  <p className="text-xl font-extrabold text-slate-900">{dueCount}</p>
                 </div>
               </div>
 
               <div className="flex items-center justify-between gap-1 py-1.5">
-                {[10, 16, 12, 18, 14, 20, 12, 16, 18, 10, 14, 20, 12, 18, 14, 16, 20, 12, 10, 16].map((h, i) => (
-                  <div key={i} className={`w-1 rounded-full ${i >= 6 && i <= 11 ? 'bg-[#FF5722]' : 'bg-slate-800'}`} style={{ height: `${h}px` }} />
+                {Array.from({ length: 20 }).map((_, i) => (
+                  <div key={i} className={`w-1 rounded-full ${animalsList.length > 0 && i >= 6 && i <= 11 ? 'bg-[#FF5722]' : 'bg-slate-200'}`} style={{ height: '12px' }} />
                 ))}
               </div>
             </div>
 
             <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px]">
-              <span className="text-slate-500">Today Rev: <strong className="text-slate-900">₹35,188</strong></span>
-              <span className="text-emerald-600 font-bold">76.2% Margin</span>
-              <span className="text-slate-700 font-bold">Avg: ₹73.7/L</span>
+              <span className="text-slate-500">Rev: <strong className="text-slate-900">₹{dashboardSummary.totalSalesRevenue.toLocaleString('en-IN')}</strong></span>
+              <span className="text-emerald-600 font-bold">{profitMarginPct}% Margin</span>
+              <span className="text-slate-700 font-bold">Avg: ₹{avgPricePerL}/L</span>
             </div>
           </div>
 
         </div>
+          );
+        })()}
 
         {/* ======================================================================= */}
         {/* ROW 3: BULK MILK CHILLER (BMC) & TELEMETRY */}
@@ -933,13 +954,13 @@ export default function App() {
             <div className="flex items-center gap-2">
               <Snowflake className="w-4 h-4 text-sky-600" />
               <h3 className="font-bold text-sm text-slate-900">Bulk Milk Chiller (BMC) & Cold Chain</h3>
-              <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.2 rounded-full border border-emerald-200">
-                Live IoT
+              <span className="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.2 rounded-full border border-slate-200">
+                Standby
               </span>
             </div>
             <div className="flex items-center gap-2 text-xs">
               <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
-                CIP: 04:30 AM (Passed)
+                Chiller Tank Capacity: 1,800 L
               </span>
             </div>
           </div>
@@ -949,26 +970,26 @@ export default function App() {
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/60">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-700">Chiller Unit #1</span>
-                <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.2 rounded">3.8°C</span>
+                <span className="bg-slate-200 text-slate-700 text-[10px] font-bold px-1.5 py-0.2 rounded">0.0°C</span>
               </div>
-              <p className="text-2xl font-extrabold text-slate-900 mt-2">840 L <span className="text-xs font-normal text-slate-400">/ 1,200 L</span></p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-2">{activeDayData.amL} L <span className="text-xs font-normal text-slate-400">/ 1,200 L</span></p>
               <div className="w-full bg-slate-200 h-2 rounded-full mt-2 overflow-hidden">
-                <div className="bg-sky-500 h-full rounded-full" style={{ width: '70%' }}></div>
+                <div className="bg-sky-500 h-full rounded-full" style={{ width: `${Math.min(100, Math.round((activeDayData.amL / 1200) * 100))}%` }}></div>
               </div>
-              <p className="text-[10px] text-slate-400 mt-2">Agitator: 18 RPM • 70% Full</p>
+              <p className="text-[10px] text-slate-400 mt-2">Morning Batch Holding • {Math.min(100, Math.round((activeDayData.amL / 1200) * 100))}% Full</p>
             </div>
 
             {/* Chiller 2 */}
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/60">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-700">Farm Chiller Unit #2</span>
-                <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-1.5 py-0.2 rounded">4.2°C</span>
+                <span className="bg-slate-200 text-slate-700 text-[10px] font-bold px-1.5 py-0.2 rounded">0.0°C</span>
               </div>
-              <p className="text-2xl font-extrabold text-slate-900 mt-2">420 L <span className="text-xs font-normal text-slate-400">/ 600 L</span></p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-2">{activeDayData.pmL} L <span className="text-xs font-normal text-slate-400">/ 600 L</span></p>
               <div className="w-full bg-slate-200 h-2 rounded-full mt-2 overflow-hidden">
-                <div className="bg-[#FF5722] h-full rounded-full" style={{ width: '70%' }}></div>
+                <div className="bg-[#FF5722] h-full rounded-full" style={{ width: `${Math.min(100, Math.round((activeDayData.pmL / 600) * 100))}%` }}></div>
               </div>
-              <p className="text-[10px] text-slate-400 mt-2">Evening Batch Holding • 70% Full</p>
+              <p className="text-[10px] text-slate-400 mt-2">Evening Batch Holding • {Math.min(100, Math.round((activeDayData.pmL / 600) * 100))}% Full</p>
             </div>
 
             {/* Quality Assay */}
@@ -976,24 +997,26 @@ export default function App() {
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <span className="text-[10px] text-slate-400">Acidity</span>
-                  <p className="font-bold text-slate-800">0.13% LA</p>
+                  <p className="font-bold text-slate-800">—</p>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400">MBRT Time</span>
-                  <p className="font-bold text-slate-800">&gt;6.5 Hrs</p>
+                  <p className="font-bold text-slate-800">—</p>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400">SCC</span>
-                  <p className="font-bold text-slate-800">185k / ml</p>
+                  <p className="font-bold text-slate-800">—</p>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400">Adulteration</span>
-                  <p className="font-bold text-emerald-700">Clean</p>
+                  <p className="font-bold text-slate-600">—</p>
                 </div>
               </div>
               <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs mt-2">
                 <span className="text-slate-500">Spot Rate:</span>
-                <span className="font-extrabold text-[#E65100]">₹83.97 / L</span>
+                <span className="font-extrabold text-[#E65100]">
+                  ₹{dashboardSummary.totalMilkL > 0 ? (dashboardSummary.totalSalesRevenue / dashboardSummary.totalMilkL).toFixed(2) : '0.00'} / L
+                </span>
               </div>
             </div>
           </div>
@@ -1040,43 +1063,31 @@ export default function App() {
 
           {/* Mobile Cards View (< md) */}
           <div className="md:hidden mt-3 space-y-2.5 text-xs">
-            <div className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-extrabold text-slate-900">#MUR-104 • Murrah (Bay A)</span>
-                <span className="bg-[#181A1E] text-white text-[9px] font-semibold px-2 py-0.5 rounded-full">High</span>
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-600">
-                <span>Yield: <strong className="text-slate-900">8.8 L</strong> • 7.8% Fat / 9.2% SNF</span>
-                <span>Milker: Ramesh K.</span>
-              </div>
-              <p className="text-[11px] text-emerald-700 font-semibold">4.3 mS/cm • Normal</p>
-            </div>
-
-            <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/60 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-extrabold text-amber-950">#MEH-078 • Mehsani (Bay B)</span>
-                <button onClick={() => setShowStripTestModal(true)} className="bg-[#FF5722] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-                  Strip Test
-                </button>
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-amber-900">
-                <span>Yield: <strong>2.1 L</strong> <span className="text-red-600">(-31%)</span> • 6.9% / 8.7%</span>
-                <span>Milker: Suresh Y.</span>
-              </div>
-              <p className="text-[11px] text-amber-900 font-bold">6.9 mS/cm • Suspect</p>
-            </div>
-
-            <div className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-extrabold text-slate-900">#BAN-112 • Banni (Bay A)</span>
-                <span className="bg-sky-100 text-sky-800 text-[9px] font-bold px-2 py-0.5 rounded-full">Optimal</span>
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-600">
-                <span>Yield: <strong className="text-slate-900">8.2 L</strong> • 8.1% Fat / 9.4% SNF</span>
-                <span>Milker: Ramesh K.</span>
-              </div>
-              <p className="text-[11px] text-emerald-700 font-semibold">4.7 mS/cm • Normal</p>
-            </div>
+            {animalsList.length === 0 ? (
+              <div className="py-6 text-center text-slate-400">No shift milking logs recorded yet.</div>
+            ) : (
+              animalsList.slice(0, 5).map((animal) => {
+                const shiftYield = activeShift === 'AM' ? (animal.yieldAm || 0) : (animal.yieldPm || 0);
+                const isAlert = animal.statusType === 'alert';
+                return (
+                  <div key={animal.id} className={`p-3 rounded-xl border space-y-1.5 ${isAlert ? 'border-amber-200 bg-amber-50/60' : 'border-slate-200/80 bg-slate-50/50'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-slate-900">{animal.tag} • {animal.breed} ({animal.stall})</span>
+                      {isAlert ? (
+                        <button onClick={() => setShowStripTestModal(true)} className="bg-[#FF5722] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                          Strip Test
+                        </button>
+                      ) : (
+                        <span className="bg-[#181A1E] text-white text-[9px] font-semibold px-2 py-0.5 rounded-full">{animal.status}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-600">
+                      <span>{activeShift} Yield: <strong className="text-slate-900">{shiftYield} L</strong> • {animal.fat}% Fat / {animal.snf}% SNF</span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
 
           {/* Desktop Table (>= md) */}
@@ -1086,64 +1097,80 @@ export default function App() {
                 <tr className="text-[10px] uppercase font-bold text-slate-400 border-b border-slate-100 pb-2">
                   <th className="py-2">Tag</th>
                   <th className="py-2">Breed</th>
-                  <th className="py-2">Yield</th>
+                  <th className="py-2">{activeShift} Yield</th>
                   <th className="py-2">Fat</th>
                   <th className="py-2">SNF</th>
-                  <th className="py-2">Milker</th>
-                  <th className="py-2">EC / Mastitis</th>
+                  <th className="py-2">Stall</th>
                   <th className="py-2 text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                <tr className="hover:bg-slate-50/60">
-                  <td className="py-2.5 font-bold text-slate-900">#MUR-104</td>
-                  <td className="py-2.5 text-slate-600">Murrah (Bay A)</td>
-                  <td className="py-2.5 font-bold text-slate-900">8.8 L</td>
-                  <td className="py-2.5 text-slate-700">7.8%</td>
-                  <td className="py-2.5 text-slate-700">9.2%</td>
-                  <td className="py-2.5 text-slate-600">Ramesh K.</td>
-                  <td className="py-2.5"><span className="text-emerald-700 font-semibold text-[11px]">4.3 mS/cm • Normal</span></td>
-                  <td className="py-2.5 text-right"><span className="bg-[#181A1E] text-white text-[9px] font-semibold px-2 py-0.5 rounded-full">High</span></td>
-                </tr>
-
-                <tr className="bg-amber-50/50">
-                  <td className="py-2.5 font-bold text-amber-950">#MEH-078</td>
-                  <td className="py-2.5 text-slate-700">Mehsani (Bay B)</td>
-                  <td className="py-2.5 font-bold text-amber-800">2.1 L <span className="text-[10px] text-red-600">(-31%)</span></td>
-                  <td className="py-2.5 text-slate-700">6.9%</td>
-                  <td className="py-2.5 text-slate-700">8.7%</td>
-                  <td className="py-2.5 text-slate-700">Suresh Y.</td>
-                  <td className="py-2.5"><span className="text-amber-900 font-bold text-[11px]">6.9 mS/cm • Suspect</span></td>
-                  <td className="py-2.5 text-right">
-                    <button onClick={() => setShowStripTestModal(true)} className="bg-[#FF5722] text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
-                      Strip Test
-                    </button>
-                  </td>
-                </tr>
-
-                <tr className="hover:bg-slate-50/60">
-                  <td className="py-2.5 font-bold text-slate-900">#BAN-112</td>
-                  <td className="py-2.5 text-slate-600">Banni (Bay A)</td>
-                  <td className="py-2.5 font-bold text-slate-900">8.2 L</td>
-                  <td className="py-2.5 text-slate-700">8.1%</td>
-                  <td className="py-2.5 text-slate-700">9.4%</td>
-                  <td className="py-2.5 text-slate-600">Ramesh K.</td>
-                  <td className="py-2.5"><span className="text-emerald-700 font-semibold text-[11px]">4.7 mS/cm • Normal</span></td>
-                  <td className="py-2.5 text-right"><span className="bg-sky-100 text-sky-800 text-[9px] font-bold px-2 py-0.5 rounded-full">Optimal</span></td>
-                </tr>
+                {animalsList.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-slate-400">
+                      No shift milking logs recorded yet. Click "+ Log Animal" to add one.
+                    </td>
+                  </tr>
+                ) : (
+                  animalsList.slice(0, 6).map((animal) => {
+                    const shiftYield = activeShift === 'AM' ? (animal.yieldAm || 0) : (animal.yieldPm || 0);
+                    const isAlert = animal.statusType === 'alert';
+                    return (
+                      <tr key={animal.id} className={isAlert ? 'bg-amber-50/50' : 'hover:bg-slate-50/60'}>
+                        <td className="py-2.5 font-bold text-slate-900">{animal.tag}</td>
+                        <td className="py-2.5 text-slate-600">{animal.breed}</td>
+                        <td className="py-2.5 font-bold text-slate-900">{shiftYield} L</td>
+                        <td className="py-2.5 text-slate-700">{animal.fat}%</td>
+                        <td className="py-2.5 text-slate-700">{animal.snf}%</td>
+                        <td className="py-2.5 text-slate-600">{animal.stall}</td>
+                        <td className="py-2.5 text-right">
+                          {isAlert ? (
+                            <button onClick={() => setShowStripTestModal(true)} className="bg-[#FF5722] text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
+                              Strip Test
+                            </button>
+                          ) : (
+                            <span className="bg-[#181A1E] text-white text-[9px] font-semibold px-2 py-0.5 rounded-full">{animal.status}</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
 
           <div className="mt-3 p-2.5 bg-slate-50 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[11px] text-slate-600">
-            <span>Buckets Total: <strong className="text-slate-900">248.5 L</strong> | Bulk Tank: <strong className="text-slate-900">247.2 L</strong></span>
-            <span className="font-semibold text-emerald-700">Variance: -1.3 L (-0.52%) OK</span>
+            <span>
+              {activeShift} Shift Total: <strong className="text-slate-900">{activeShift === 'AM' ? activeDayData.amL : activeDayData.pmL} L</strong> | Combined Today: <strong className="text-slate-900">{activeDayData.yieldL} L</strong>
+            </span>
+            <span className="font-semibold text-emerald-700">MongoDB Live Sync</span>
           </div>
         </div>
 
         {/* ======================================================================= */}
         {/* ROW 5: BREEDING & FEED RUNWAY */}
         {/* ======================================================================= */}
+        {(() => {
+          const alertAnimals = animalsList.filter((a) => a.status === 'Under Treatment' || a.status === 'Pregnant & Dry');
+          const feedBills = monthExpensesList.filter((e) => e.category === 'Feed & Nutrition');
+          const totalFeed = feedBills.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+          const totalOpex = monthExpensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+          const feedPct = totalOpex > 0 ? ((totalFeed / totalOpex) * 100).toFixed(1) : '0.0';
+
+          const sumMatching = (kw) => {
+            const matched = feedBills.filter((e) => (e.item || '').toLowerCase().includes(kw));
+            return {
+              amount: matched.reduce((s, e) => s + (Number(e.amount) || 0), 0),
+              count: matched.length,
+            };
+          };
+          const tuver = sumMatching('tuver');
+          const khod = sumMatching('khod');
+          const bear = sumMatching('bear');
+          const green = sumMatching('green');
+
+          return (
         <div id="breeding-health" className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           
           {/* Breeding */}
@@ -1154,36 +1181,35 @@ export default function App() {
                   <Heart className="w-4 h-4 text-rose-600" />
                   <h3 className="font-bold text-sm text-slate-900">Breeding & Vet Protocols</h3>
                 </div>
-                <span className="text-[10px] text-slate-400 font-semibold">Compliance: 98%</span>
+                <span className="text-[10px] text-slate-400 font-semibold">{alertAnimals.length} Active Alerts</span>
               </div>
 
               <div className="mt-3 space-y-2 text-xs">
-                <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-slate-900">#119 (Banni)</span>
-                    <span className="ml-2 bg-orange-100 text-orange-800 text-[9px] font-bold px-1.5 py-0.2 rounded">60d PD Due</span>
-                    <p className="text-[10px] text-slate-400 mt-0.5">Semen: Elite Murrah RM-72</p>
+                {alertAnimals.length === 0 ? (
+                  <div className="py-8 text-center text-slate-400 bg-slate-50/70 rounded-xl border border-slate-200/60">
+                    No active breeding or treatment alerts.
                   </div>
-                  <button className="text-[10px] font-bold bg-white border border-slate-300 px-2.5 py-1 rounded-lg hover:bg-slate-100">Confirm</button>
-                </div>
-
-                <div className="p-2.5 bg-rose-50/50 rounded-xl flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-slate-900">#042 (Murrah)</span>
-                    <span className="ml-2 bg-rose-100 text-rose-800 text-[9px] font-bold px-1.5 py-0.2 rounded">Heat Detected</span>
-                    <p className="text-[10px] text-slate-400 mt-0.5">Prime AI window: Next 8h</p>
-                  </div>
-                  <button className="text-[10px] font-bold bg-[#FF5722] text-white px-2.5 py-1 rounded-lg">AI Ready</button>
-                </div>
+                ) : (
+                  alertAnimals.slice(0, 3).map((a) => (
+                    <div key={a.id} className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-slate-900">{a.tag} ({a.breed})</span>
+                        <span className="ml-2 bg-orange-100 text-orange-800 text-[9px] font-bold px-1.5 py-0.2 rounded">{a.status}</span>
+                        <p className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[260px]">{a.healthNotes || 'Monitor protocol'}</p>
+                      </div>
+                      <button onClick={() => setActiveTab('Buffalo Management')} className="text-[10px] font-bold bg-white border border-slate-300 px-2.5 py-1 rounded-lg hover:bg-slate-100">Inspect</button>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 
             <p className="mt-3 pt-2 border-t border-slate-100 text-[10px] text-slate-500">
-              FMD Booster due for 14 heifers in 3 days
+              {alertAnimals.length} animals flagged in Master Herd
             </p>
           </div>
 
-          {/* Feed & Fodder Spend Breakdown (Synced with ExpenseManagementView) */}
+          {/* Feed & Fodder Spend Breakdown */}
           <div id="feed-runway" className="lg:col-span-6 bg-white rounded-[22px] p-5 shadow-sm border border-slate-200/70 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1195,7 +1221,7 @@ export default function App() {
                   onClick={() => setActiveTab('Expense Management')} 
                   className="text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-full border border-amber-200 cursor-pointer transition-colors"
                 >
-                  ₹97,900 Total →
+                  ₹{totalFeed.toLocaleString('en-IN')} Total →
                 </button>
               </div>
 
@@ -1203,44 +1229,46 @@ export default function App() {
                 <div onClick={() => setActiveTab('Expense Management')} className="bg-slate-50 hover:bg-amber-50/40 p-2.5 rounded-xl border border-slate-200/60 cursor-pointer transition-colors">
                   <div className="flex justify-between items-center text-[10px] text-slate-500 font-semibold">
                     <span>Tuver Chunni (તુવેર ચૂની)</span>
-                    <span className="text-amber-700 font-bold">2 Bills</span>
+                    <span className="text-amber-700 font-bold">{tuver.count} Bills</span>
                   </div>
-                  <p className="text-base font-extrabold text-slate-900 mt-1">₹37,000</p>
+                  <p className="text-base font-extrabold text-slate-900 mt-1">₹{tuver.amount.toLocaleString('en-IN')}</p>
                 </div>
 
                 <div onClick={() => setActiveTab('Expense Management')} className="bg-slate-50 hover:bg-amber-50/40 p-2.5 rounded-xl border border-slate-200/60 cursor-pointer transition-colors">
                   <div className="flex justify-between items-center text-[10px] text-slate-500 font-semibold">
                     <span>Khod - Bhusu (ખોળ અને ભૂસું)</span>
-                    <span className="text-blue-700 font-bold">20 Bags</span>
+                    <span className="text-blue-700 font-bold">{khod.count} Bills</span>
                   </div>
-                  <p className="text-base font-extrabold text-slate-900 mt-1">₹34,000</p>
+                  <p className="text-base font-extrabold text-slate-900 mt-1">₹{khod.amount.toLocaleString('en-IN')}</p>
                 </div>
 
                 <div onClick={() => setActiveTab('Expense Management')} className="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200 cursor-pointer">
                   <div className="flex justify-between items-center text-[10px] text-amber-900 font-semibold">
                     <span>Bear Charo (બહારનો ચારો)</span>
-                    <span className="bg-amber-200 text-amber-950 px-1.5 py-0.2 rounded font-bold">Dry Fodder</span>
+                    <span className="bg-amber-200 text-amber-950 px-1.5 py-0.2 rounded font-bold">{bear.count} Bills</span>
                   </div>
-                  <p className="text-base font-extrabold text-slate-900 mt-1">₹16,000</p>
+                  <p className="text-base font-extrabold text-slate-900 mt-1">₹{bear.amount.toLocaleString('en-IN')}</p>
                 </div>
 
                 <div onClick={() => setActiveTab('Expense Management')} className="bg-slate-50 hover:bg-amber-50/40 p-2.5 rounded-xl border border-slate-200/60 cursor-pointer transition-colors">
                   <div className="flex justify-between items-center text-[10px] text-slate-500 font-semibold">
-                    <span>Green Charo &amp; Sarso Tel</span>
-                    <span className="text-emerald-700 font-bold">2 Bills</span>
+                    <span>Green Charo (લીલો ચારો)</span>
+                    <span className="text-emerald-700 font-bold">{green.count} Bills</span>
                   </div>
-                  <p className="text-base font-extrabold text-slate-900 mt-1">₹10,900</p>
+                  <p className="text-base font-extrabold text-slate-900 mt-1">₹{green.amount.toLocaleString('en-IN')}</p>
                 </div>
               </div>
             </div>
 
             <div className="mt-3 pt-2 border-t border-slate-100 flex justify-between text-[10px] text-slate-500 font-semibold">
-              <span>Daily Labour for Cutting Charo: <strong className="text-slate-900">₹14,400 (3 Bills)</strong></span>
-              <span className="text-amber-700 font-bold">43.6% of Farm OPEX</span>
+              <span>Total Feed Bills: <strong className="text-slate-900">{feedBills.length}</strong></span>
+              <span className="text-amber-700 font-bold">{feedPct}% of Farm OPEX</span>
             </div>
           </div>
 
         </div>
+          );
+        })()}
 
         {/* ======================================================================= */}
         {/* ROW 6: FARM EXPENSE MANAGEMENT & MONTHLY P&L RECONCILIATION             */}
@@ -1334,24 +1362,34 @@ export default function App() {
             >
               <div className="flex items-center justify-between">
                 <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Whole Year 2026 Net</p>
-                <span className="text-[10px] font-extrabold text-emerald-300 bg-emerald-500/20 px-1.5 py-0.5 rounded">78.1% Margin</span>
+                <span className="text-[10px] font-extrabold text-emerald-300 bg-emerald-500/20 px-1.5 py-0.5 rounded">
+                  {annualFinSummary.sales > 0 ? `${(((annualFinSummary.sales - annualFinSummary.opex) / annualFinSummary.sales) * 100).toFixed(1)}%` : '0.0%'} Margin
+                </span>
               </div>
-              <p className="text-lg font-black text-emerald-400 mt-1.5">+₹95,92,475</p>
-              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Sales ₹1.22Cr − OPEX ₹26.83L</p>
+              <p className="text-lg font-black text-emerald-400 mt-1.5">
+                {(annualFinSummary.sales - annualFinSummary.opex) >= 0 ? '+' : ''}₹{(annualFinSummary.sales - annualFinSummary.opex).toLocaleString('en-IN')}
+              </p>
+              <p className="text-[10px] text-slate-400 font-semibold mt-0.5">
+                Sales ₹{annualFinSummary.sales.toLocaleString('en-IN')} − OPEX ₹{annualFinSummary.opex.toLocaleString('en-IN')}
+              </p>
             </div>
           </div>
 
           {/* 7 Cost Centers Strip synced with ExpenseManagementView */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-1">
             {[
-              { label: 'Feed & Fodder', gu: 'ખોરાક', amount: '₹97,900', pct: '43.6%', color: 'text-amber-700 bg-amber-50/70 border-amber-200/70' },
-              { label: 'Labor & Wages', gu: 'મજૂરી', amount: '₹69,400', pct: '30.9%', color: 'text-indigo-700 bg-indigo-50/70 border-indigo-200/70' },
-              { label: 'Loans & EMI', gu: 'હપ્તા', amount: '₹22,500', pct: '10.0%', color: 'text-purple-700 bg-purple-50/70 border-purple-200/70' },
-              { label: 'Utilities', gu: 'લાઇટ/નેટ', amount: '₹19,949', pct: '8.9%', color: 'text-cyan-700 bg-cyan-50/70 border-cyan-200/70' },
-              { label: 'Vet & Med', gu: 'તબીબી', amount: '₹6,100', pct: '2.7%', color: 'text-rose-700 bg-rose-50/70 border-rose-200/70' },
-              { label: 'Diesel & Fuel', gu: 'ડીઝલ', amount: '₹4,750', pct: '2.1%', color: 'text-emerald-700 bg-emerald-50/70 border-emerald-200/70' },
-              { label: 'Hardware', gu: 'સાધન', amount: '₹4,200', pct: '1.9%', color: 'text-orange-700 bg-orange-50/70 border-orange-200/70' },
-            ].map((cat, i) => (
+              { id: 'Feed & Nutrition', label: 'Feed & Fodder', color: 'text-amber-700 bg-amber-50/70 border-amber-200/70' },
+              { id: 'Labor & Salaries', label: 'Labor & Wages', color: 'text-indigo-700 bg-indigo-50/70 border-indigo-200/70' },
+              { id: 'Loans & EMI', label: 'Loans & EMI', color: 'text-purple-700 bg-purple-50/70 border-purple-200/70' },
+              { id: 'Utilities & Bills', label: 'Utilities', color: 'text-cyan-700 bg-cyan-50/70 border-cyan-200/70' },
+              { id: 'Veterinary & Health', label: 'Vet & Med', color: 'text-rose-700 bg-rose-50/70 border-rose-200/70' },
+              { id: 'Diesel & Machinery', label: 'Diesel & Fuel', color: 'text-emerald-700 bg-emerald-50/70 border-emerald-200/70' },
+              { id: 'Hardware & Maint', label: 'Hardware', color: 'text-orange-700 bg-orange-50/70 border-orange-200/70' },
+            ].map((cat, i) => {
+              const totalOpexAll = monthExpensesList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+              const catAmt = monthExpensesList.filter((e) => e.category === cat.id).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+              const catPct = totalOpexAll > 0 ? ((catAmt / totalOpexAll) * 100).toFixed(1) : '0.0';
+              return (
               <div 
                 key={i}
                 onClick={() => setActiveTab('Expense Management')}
@@ -1359,11 +1397,12 @@ export default function App() {
               >
                 <div className="flex items-center justify-between text-[10px] font-bold">
                   <span className="truncate">{cat.label}</span>
-                  <span className="opacity-80">{cat.pct}</span>
+                  <span className="opacity-80">{catPct}%</span>
                 </div>
-                <p className="text-xs sm:text-sm font-black mt-1">{cat.amount}</p>
+                <p className="text-xs sm:text-sm font-black mt-1">₹{catAmt.toLocaleString('en-IN')}</p>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
         </div>

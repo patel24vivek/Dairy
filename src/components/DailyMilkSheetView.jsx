@@ -37,9 +37,9 @@ export default function DailyMilkSheetView() {
 
   // Animal Categories Configuration
   const animalCategories = [
-    { id: 'buffalo', name: 'Buffalo', label: 'Buffalo Milk', emoji: '🐃', count: '64 Head', defaultRate: 84.0, defaultFat: 7.8, color: 'orange' },
-    { id: 'cow', name: 'Cow', label: 'Cow Milk', emoji: '🐄', count: '28 Head', defaultRate: 60.0, defaultFat: 4.4, color: 'blue' },
-    { id: 'combined', name: 'Combined Total', label: 'All Farm (Combined)', emoji: '🥛', count: '92 Head', defaultRate: 74.0, defaultFat: 6.4, color: 'emerald' },
+    { id: 'buffalo', name: 'Buffalo', label: 'Buffalo Milk', emoji: '🐃', count: 'Buffalo', defaultRate: 84.0, defaultFat: 7.8, color: 'orange' },
+    { id: 'cow', name: 'Cow', label: 'Cow Milk', emoji: '🐄', count: 'Cow', defaultRate: 60.0, defaultFat: 4.4, color: 'blue' },
+    { id: 'combined', name: 'Combined Total', label: 'All Farm (Combined)', emoji: '🥛', count: 'Combined', defaultRate: 74.0, defaultFat: 6.4, color: 'emerald' },
   ];
 
   // Blank 31-day template for Buffalo (no dummy data)
@@ -247,10 +247,10 @@ export default function DailyMilkSheetView() {
     }, 0);
     const avgFat = active.length 
       ? (active.reduce((sum, r) => sum + ((parseFloat(r.morningFat) + parseFloat(r.eveningFat)) / 2 || 0), 0) / active.length).toFixed(1) 
-      : '7.8';
+      : '0.0';
     const avgRate = active.length 
       ? (active.reduce((sum, r) => sum + (parseFloat(r.ratePerLiter) || 84), 0) / active.length).toFixed(1) 
-      : '84.0';
+      : '0.0';
     const avgDaily = active.length ? (totalMilk / active.length).toFixed(1) : '0.0';
 
     return {
@@ -279,10 +279,10 @@ export default function DailyMilkSheetView() {
     }, 0);
     const avgFat = active.length 
       ? (active.reduce((sum, r) => sum + ((parseFloat(r.morningFat) + parseFloat(r.eveningFat)) / 2 || 0), 0) / active.length).toFixed(1) 
-      : '4.3';
+      : '0.0';
     const avgRate = active.length 
       ? (active.reduce((sum, r) => sum + (parseFloat(r.ratePerLiter) || 60), 0) / active.length).toFixed(1) 
-      : '60.0';
+      : '0.0';
     const avgDaily = active.length ? (totalMilk / active.length).toFixed(1) : '0.0';
 
     return {
@@ -920,7 +920,7 @@ export default function DailyMilkSheetView() {
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Bulk herd production separation for {formattedMonthLabel} (64 Buffaloes & 28 Cows)
+                Bulk herd production separation for {formattedMonthLabel}
               </p>
             </div>
 
@@ -948,7 +948,7 @@ export default function DailyMilkSheetView() {
                     <span className="text-2xl">🐃</span>
                     <div>
                       <h4 className="font-black text-base text-slate-900">Buffalo Milk Details</h4>
-                      <p className="text-[11px] text-amber-800 font-semibold">64 Head Herd • High Fat A2 Milk</p>
+                      <p className="text-[11px] text-amber-800 font-semibold">High Fat A2 Buffalo Milk</p>
                     </div>
                   </div>
                   <span className="bg-amber-100/80 text-amber-900 border border-amber-200 text-[10px] font-black px-2.5 py-1 rounded-full">
@@ -1004,7 +1004,7 @@ export default function DailyMilkSheetView() {
 
               {/* Action Link */}
               <div className="mt-4 pt-3 border-t border-amber-200/50 flex justify-between items-center">
-                <span className="text-[10px] text-amber-900/70 font-semibold">42 Milking • 14 Dry • 8 Heifers</span>
+                <span className="text-[10px] text-amber-900/70 font-semibold">{buffaloTotals.activeDays} Days Logged</span>
                 <button
                   onClick={() => setSelectedAnimal('buffalo')}
                   className="text-xs font-bold text-[#FF5722] hover:text-[#E64A19] flex items-center gap-1 hover:underline cursor-pointer"
@@ -1023,7 +1023,7 @@ export default function DailyMilkSheetView() {
                     <span className="text-2xl">🐄</span>
                     <div>
                       <h4 className="font-black text-base text-slate-900">Cow Milk Details</h4>
-                      <p className="text-[11px] text-blue-800 font-semibold">28 Head Herd • High Volume Dairy Line</p>
+                      <p className="text-[11px] text-blue-800 font-semibold">Dairy Line Cow Milk</p>
                     </div>
                   </div>
                   <span className="bg-blue-100/80 text-blue-900 border border-blue-200 text-[10px] font-black px-2.5 py-1 rounded-full">
@@ -1079,7 +1079,7 @@ export default function DailyMilkSheetView() {
 
               {/* Action Link */}
               <div className="mt-4 pt-3 border-t border-blue-200/50 flex justify-between items-center">
-                <span className="text-[10px] text-blue-900/70 font-semibold">20 Milking • 5 Dry • 3 Calves</span>
+                <span className="text-[10px] text-blue-900/70 font-semibold">{cowTotals.activeDays} Days Logged</span>
                 <button
                   onClick={() => setSelectedAnimal('cow')}
                   className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 hover:underline cursor-pointer"
