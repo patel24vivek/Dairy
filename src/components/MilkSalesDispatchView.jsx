@@ -660,8 +660,96 @@ export default function MilkSalesDispatchView() {
           </div>
         </div>
 
-        {/* Table: Minimal, Clean, Uncongested (6 Spacious Columns with Generous Padding) */}
-        <div className="overflow-x-auto">
+        {/* Mobile Sales Cards (< md) */}
+        <div className="md:hidden space-y-3">
+          {filteredSales.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 text-xs">
+              No sales records found for this period. Tap "+ Record Milk Sale" to add one.
+            </div>
+          ) : (
+            filteredSales.map((item) => {
+              const targetCustomer = customers.find((c) => c.id === item.customerId);
+              return (
+                <div key={item.id} className="p-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/40 space-y-3 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-[10px] font-black text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/80">
+                          #{item.customerId}
+                        </span>
+                        <span className="font-extrabold text-slate-900 truncate">{item.customerName}</span>
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-semibold mt-0.5 block">{item.date}</span>
+                    </div>
+                    {item.balanceDue > 0 ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl shrink-0">
+                        <Clock className="w-3 h-3 text-amber-600" /> ₹{item.balanceDue.toLocaleString('en-IN')} Due
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl shrink-0">
+                        <Check className="w-3 h-3 text-emerald-600" /> Full Paid
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Milk Supplied</span>
+                      <span className="font-black text-slate-900">{item.litres.toFixed(1)} L</span>
+                      <span className="text-[10px] text-slate-500 block">{item.milkType.split(' ')[0]}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">Total Bill</span>
+                      <span className="font-black text-slate-900">₹{item.totalAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-slate-400 block">Paid</span>
+                      <span className="font-bold text-emerald-700">₹{item.paidAmount.toLocaleString('en-IN')}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2 border-t border-slate-200/70 flex-wrap">
+                    {item.balanceDue > 0 && (
+                      <button
+                        onClick={() => openCollectPaymentModal(item)}
+                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-2 rounded-xl flex items-center justify-center gap-1"
+                      >
+                        <Wallet className="w-3.5 h-3.5" />
+                        <span>Collect ₹{item.balanceDue}</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        if (targetCustomer) setMonthlySheetCustomer(targetCustomer);
+                      }}
+                      className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 text-[11px] font-bold px-3 py-2 rounded-xl flex items-center justify-center gap-1"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Month Sheet</span>
+                    </button>
+                    <button
+                      onClick={() => setViewDetailsSale(item)}
+                      className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600"
+                      title="View sale details"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(item.id)}
+                      className="p-2 rounded-xl bg-white border border-rose-200 text-rose-500"
+                      title="Delete entry"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Table: Minimal, Clean, Uncongested (Desktop >= md) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="text-[10px] uppercase font-black text-slate-400 border-b border-slate-100">
@@ -803,12 +891,12 @@ export default function MilkSalesDispatchView() {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
           <div className="bg-white w-full max-w-2xl rounded-[28px] shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto max-h-[92vh]">
             {/* Top Toolbar (Hidden on Print) */}
-            <div className="p-4 bg-slate-900 text-white flex items-center justify-between print:hidden">
+            <div className="p-3.5 sm:p-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 print:hidden">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-blue-400" />
-                <span className="font-bold text-sm">Monthly Customer Milk Statement</span>
+                <span className="font-bold text-xs sm:text-sm">Monthly Customer Milk Statement</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 {/* Copy for WhatsApp */}
                 <button
                   onClick={copyWhatsAppSummary}
@@ -837,7 +925,7 @@ export default function MilkSalesDispatchView() {
             </div>
 
             {/* Printable Statement Container */}
-            <div className="p-6 sm:p-8 space-y-5 overflow-y-auto print:p-0">
+            <div className="p-4 sm:p-8 space-y-5 overflow-y-auto print:p-0">
               {/* Dairy Header */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b-2 border-slate-900 pb-4 gap-3">
                 <div>
@@ -975,8 +1063,8 @@ export default function MilkSalesDispatchView() {
       {/* MODAL 2: VIEW COMPLETE DETAILS OF A MILK SALE                             */}
       {/* ========================================================================= */}
       {viewDetailsSale && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-[28px] shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white w-full max-w-md rounded-[28px] shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] overflow-y-auto">
             <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Eye className="w-4 h-4 text-blue-400" />
@@ -1074,8 +1162,8 @@ export default function MilkSalesDispatchView() {
       {/* MODAL 3: ADD NEW CUSTOMER (AUTO GENERATED ID, NAME, ADDRESS, MOBILE)       */}
       {/* ========================================================================= */}
       {showAddCustomerModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-[28px] shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white w-full max-w-md rounded-[28px] shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] overflow-y-auto">
             <div className="p-4 bg-blue-700 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-blue-200" />
@@ -1236,8 +1324,8 @@ export default function MilkSalesDispatchView() {
       {/* MODAL 4: RECORD NEW MILK SALE                                             */}
       {/* ========================================================================= */}
       {showAddSaleModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-[28px] shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white w-full max-w-md rounded-[28px] shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] overflow-y-auto">
             <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Droplets className="w-4 h-4 text-emerald-400" />
@@ -1458,8 +1546,8 @@ export default function MilkSalesDispatchView() {
       {/* MODAL 5: COLLECT REMAINING BALANCE                                        */}
       {/* ========================================================================= */}
       {paymentModalSale && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-sm rounded-[28px] shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white w-full max-w-sm rounded-[28px] shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] overflow-y-auto">
             <div className="p-4 bg-emerald-700 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Wallet className="w-4 h-4 text-emerald-200" />

@@ -33,7 +33,8 @@ import {
   PanelLeftOpen,
   Wifi,
   Shield,
-  Receipt
+  Receipt,
+  Menu
 } from 'lucide-react';
 
 export default function App() {
@@ -41,6 +42,7 @@ export default function App() {
   const [dashboardMonth, setDashboardMonth] = useState('2026-10');
   const [dashboardError, setDashboardError] = useState('');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedDayIdx, setSelectedDayIdx] = useState(6); // Default to Oct 27 (Today)
   const [expandedBuffalo, setExpandedBuffalo] = useState(104);
   const [activeShift, setActiveShift] = useState('AM');
@@ -202,6 +204,7 @@ export default function App() {
 
   const handleNavClick = (item) => {
     setActiveTab(item.id);
+    setIsMobileMenuOpen(false);
     if (
       item.id !== 'Daily Milk Collection' &&
       item.id !== 'Buffalo Management' &&
@@ -217,14 +220,14 @@ export default function App() {
   };
 
   return (
-    <div className="w-full h-full bg-[#F3F5F7] rounded-[32px] p-3 sm:p-5 shadow-2xl border border-white/80 flex flex-col lg:flex-row gap-5 overflow-hidden">
+    <div className="w-full min-h-[100dvh] lg:h-full bg-[#F3F5F7] rounded-none sm:rounded-[28px] lg:rounded-[32px] p-3 sm:p-5 shadow-2xl border-0 sm:border border-white/80 flex flex-col lg:flex-row gap-4 lg:gap-5 lg:overflow-hidden">
       
       {/* ========================================================================= */}
-      {/* LEFT STICKY SIDEBAR (DOES NOT SCROLL WITH PAGE) */}
+      {/* LEFT STICKY SIDEBAR (DESKTOP ONLY — HIDDEN ON MOBILE) */}
       {/* ========================================================================= */}
       <aside 
-        className={`bg-white rounded-[24px] border border-slate-200/80 shadow-sm flex flex-col justify-between transition-all duration-300 ease-in-out shrink-0 h-full overflow-hidden ${
-          isSidebarCollapsed ? 'w-20 p-3 items-center' : 'w-full lg:w-64 p-5'
+        className={`hidden lg:flex bg-white rounded-[24px] border border-slate-200/80 shadow-sm flex-col justify-between transition-all duration-300 ease-in-out shrink-0 h-full overflow-hidden ${
+          isSidebarCollapsed ? 'w-20 p-3 items-center' : 'w-64 p-5'
         }`}
       >
         {/* Top: Logo & Toggle */}
@@ -352,15 +355,105 @@ export default function App() {
       </aside>
 
       {/* ========================================================================= */}
-      {/* RIGHT MAIN CONTENT AREA (INDEPENDENTLY SCROLLABLE) */}
+      {/* MOBILE SLIDE-OVER DRAWER MENU (< lg) */}
       {/* ========================================================================= */}
-      <div className="flex-1 min-w-0 h-full overflow-y-auto pr-1 sm:pr-3 space-y-6 scrollbar-thin scroll-smooth">
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+          <aside className="relative w-72 max-w-[82vw] bg-white h-full p-5 shadow-2xl flex flex-col justify-between overflow-y-auto z-10">
+            <div>
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex items-center gap-3" onClick={() => { setActiveTab('Dashboard'); setIsMobileMenuOpen(false); }}>
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#E65100] to-[#FF5722] flex items-center justify-center text-white shadow-md shadow-orange-500/20 shrink-0">
+                    <span className="font-extrabold text-lg">K</span>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-extrabold text-base tracking-tight text-slate-900">KALP</span>
+                      <span className="bg-[#FF5722] text-white text-[9px] font-bold px-1.5 py-0.2 rounded uppercase">OS</span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 font-medium">Enterprise v2.4</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="p-2 rounded-xl text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <nav className="mt-4 space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => handleNavClick(item)}
+                      className={`w-full flex items-center gap-3 rounded-2xl font-semibold text-sm px-3.5 py-2.5 transition-all ${
+                        isActive ? 'bg-[#181A1E] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                      <span className="truncate flex-1 text-left">{item.label}</span>
+                      {item.badge && (
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            <div className="pt-4 border-t border-slate-100 space-y-2">
+              <div className="bg-emerald-50 border border-emerald-200/80 rounded-xl p-2.5 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="text-xs font-bold text-emerald-800">IoT Online</span>
+                </div>
+                <Wifi className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div className="flex items-center gap-2.5 p-1">
+                <img
+                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120"
+                  alt="Vivek Patel"
+                  className="w-8 h-8 rounded-full object-cover ring-2 ring-slate-200 shrink-0"
+                />
+                <div>
+                  <p className="text-xs font-bold text-slate-900">Vivek Patel</p>
+                  <p className="text-[10px] text-slate-400">Admin</p>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* RIGHT MAIN CONTENT AREA (SCROLLABLE ON DESKTOP, NATURAL FLOW ON MOBILE) */}
+      {/* ========================================================================= */}
+      <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto pr-0 sm:pr-1 lg:pr-3 pb-24 lg:pb-2 space-y-5 sm:space-y-6 scrollbar-thin scroll-smooth">
         
         {/* Sticky Minimal Header */}
-        <header className="sticky top-0 z-20 bg-[#F3F5F7]/95 backdrop-blur-sm pt-1 pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200/70">
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <span>
+        <header className="sticky top-0 z-20 bg-[#F3F5F7]/95 backdrop-blur-sm pt-1 pb-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-slate-200/70">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              onClick={() => setIsMobileMenuOpen(true)}
+              className="lg:hidden p-2 rounded-xl bg-white border border-slate-200 text-slate-700 shadow-xs hover:bg-slate-50 shrink-0"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <h1 className="text-sm sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2 min-w-0">
+              <span className="truncate">
                 {activeTab === 'Buffalo Management' 
                   ? 'Buffalo Management & Dossier' 
                   : activeTab === 'Daily Milk Collection' 
@@ -371,7 +464,7 @@ export default function App() {
                         ? 'Farm Expense Management & Ledger'
                         : 'Producer Dairy Cockpit'}
               </span>
-              <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
+              <span className="hidden sm:inline-block shrink-0 bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
                 {activeTab === 'Buffalo Management' 
                   ? `${dashboardSummary.herdCount} Animals` 
                   : activeTab === 'Daily Milk Collection' 
@@ -385,9 +478,9 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-2.5 self-end sm:self-auto">
-            {/* Search Pill */}
-            <div className="relative">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 ml-auto">
+            {/* Search Pill (hidden on small phones to prevent crowding) */}
+            <div className="relative hidden md:block">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -397,21 +490,21 @@ export default function App() {
             </div>
 
             {/* Month Selector Pill */}
-            <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full text-xs font-semibold text-slate-700 border border-slate-200 shadow-sm">
-              <Calendar className="w-3.5 h-3.5 text-slate-500" />
+            <div className="flex items-center gap-1 bg-white px-2.5 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-slate-700 border border-slate-200 shadow-sm">
+              <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <input
                 type="month"
                 value={dashboardMonth}
                 onChange={(e) => e.target.value && setDashboardMonth(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
+                className="bg-transparent text-[11px] sm:text-xs font-bold text-slate-700 focus:outline-none cursor-pointer w-[112px] sm:w-auto"
                 title="Select Dashboard Month"
               />
             </div>
 
-            <button className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shadow-sm hover:bg-slate-50">
+            <button className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shadow-sm hover:bg-slate-50 hidden sm:flex">
               <Settings className="w-4 h-4" />
             </button>
-            <button className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shadow-sm relative hover:bg-slate-50">
+            <button className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shadow-sm relative hover:bg-slate-50 shrink-0">
               <Bell className="w-4 h-4" />
               <span className="w-2 h-2 rounded-full bg-[#FF5722] absolute top-1 right-1 ring-2 ring-white"></span>
             </button>
@@ -916,7 +1009,7 @@ export default function App() {
               <h3 className="font-bold text-sm text-slate-900">Shift Milking Sheet</h3>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="flex bg-slate-100 p-0.5 rounded-full text-xs">
                 <button 
                   onClick={() => setActiveShift('AM')}
@@ -945,8 +1038,49 @@ export default function App() {
             </div>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto mt-3">
+          {/* Mobile Cards View (< md) */}
+          <div className="md:hidden mt-3 space-y-2.5 text-xs">
+            <div className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-slate-900">#MUR-104 • Murrah (Bay A)</span>
+                <span className="bg-[#181A1E] text-white text-[9px] font-semibold px-2 py-0.5 rounded-full">High</span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-600">
+                <span>Yield: <strong className="text-slate-900">8.8 L</strong> • 7.8% Fat / 9.2% SNF</span>
+                <span>Milker: Ramesh K.</span>
+              </div>
+              <p className="text-[11px] text-emerald-700 font-semibold">4.3 mS/cm • Normal</p>
+            </div>
+
+            <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/60 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-amber-950">#MEH-078 • Mehsani (Bay B)</span>
+                <button onClick={() => setShowStripTestModal(true)} className="bg-[#FF5722] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                  Strip Test
+                </button>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-amber-900">
+                <span>Yield: <strong>2.1 L</strong> <span className="text-red-600">(-31%)</span> • 6.9% / 8.7%</span>
+                <span>Milker: Suresh Y.</span>
+              </div>
+              <p className="text-[11px] text-amber-900 font-bold">6.9 mS/cm • Suspect</p>
+            </div>
+
+            <div className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-slate-900">#BAN-112 • Banni (Bay A)</span>
+                <span className="bg-sky-100 text-sky-800 text-[9px] font-bold px-2 py-0.5 rounded-full">Optimal</span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-600">
+                <span>Yield: <strong className="text-slate-900">8.2 L</strong> • 8.1% Fat / 9.4% SNF</span>
+                <span>Milker: Ramesh K.</span>
+              </div>
+              <p className="text-[11px] text-emerald-700 font-semibold">4.7 mS/cm • Normal</p>
+            </div>
+          </div>
+
+          {/* Desktop Table (>= md) */}
+          <div className="hidden md:block overflow-x-auto mt-3">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="text-[10px] uppercase font-bold text-slate-400 border-b border-slate-100 pb-2">
@@ -1001,7 +1135,7 @@ export default function App() {
             </table>
           </div>
 
-          <div className="mt-3 p-2.5 bg-slate-50 rounded-xl flex items-center justify-between text-[11px] text-slate-600">
+          <div className="mt-3 p-2.5 bg-slate-50 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[11px] text-slate-600">
             <span>Buckets Total: <strong className="text-slate-900">248.5 L</strong> | Bulk Tank: <strong className="text-slate-900">247.2 L</strong></span>
             <span className="font-semibold text-emerald-700">Variance: -1.3 L (-0.52%) OK</span>
           </div>
@@ -1438,6 +1572,34 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* MOBILE FIXED BOTTOM NAVIGATION BAR (< lg) */}
+      {/* ========================================================================= */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-2 py-1.5 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] flex items-center justify-around">
+        {[
+          { id: 'Dashboard', label: 'Home', icon: LayoutDashboard },
+          { id: 'Buffalo Management', label: 'Herd', icon: Shield },
+          { id: 'Daily Milk Collection', label: 'Milk', icon: Droplets },
+          { id: 'Milk Sales & Dispatch', label: 'Sales', icon: IndianRupee },
+          { id: 'Expense Management', label: 'OPEX', icon: Receipt },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => { setActiveTab(tab.id); setIsMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+              className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl min-w-[58px] transition-all ${
+                isActive ? 'text-[#E65100] bg-orange-50/90 font-extrabold' : 'text-slate-500 font-semibold'
+              }`}
+            >
+              <Icon className={`w-4 h-4 mb-0.5 ${isActive ? 'text-[#FF5722]' : 'text-slate-400'}`} />
+              <span className="text-[10px] leading-none">{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
     </div>
   );

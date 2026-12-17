@@ -1962,22 +1962,22 @@ export default function ExpenseManagementView() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
             {/* Search Input */}
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-initial">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input 
                 type="text"
                 placeholder="Search item, vendor, category..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-white pl-8 pr-3 py-1.5 rounded-full text-xs text-slate-800 placeholder-slate-400 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 w-44 sm:w-60 shadow-xs"
+                className="bg-white pl-8 pr-3 py-1.5 rounded-full text-xs text-slate-800 placeholder-slate-400 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 w-full sm:w-60 shadow-xs"
               />
             </div>
 
             <button 
               onClick={() => window.print()}
-              className="text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 px-3 py-1.5 rounded-full shadow-2xs flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 px-3 py-1.5 rounded-full shadow-2xs flex items-center gap-1 cursor-pointer shrink-0"
             >
               <Printer className="w-3.5 h-3.5 text-slate-400" />
               <span>Print</span>
@@ -1986,8 +1986,64 @@ export default function ExpenseManagementView() {
 
         </div>
 
-        {/* Master Table */}
-        <div className="overflow-x-auto max-h-[560px] scrollbar-thin">
+        {/* Mobile Expense Cards (< md) */}
+        <div className="md:hidden p-3 space-y-2.5 max-h-[560px] overflow-y-auto">
+          {filteredExpenses.length > 0 ? (
+            filteredExpenses.map((exp) => {
+              const dateObj = new Date(exp.date + 'T00:00:00');
+              const dayFormatted = `${dateObj.getDate()} ${dateObj.toLocaleDateString('en-US', { month: 'short' })} (${dateObj.toLocaleDateString('en-US', { weekday: 'short' })})`;
+              return (
+                <div key={exp.id} className="p-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/40 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-extrabold text-slate-900 block">{exp.item}</span>
+                      <span className="text-[10px] text-slate-500 font-semibold">{dayFormatted} • {exp.paidTo || 'Vendor'}</span>
+                    </div>
+                    <span className="font-black text-rose-600 text-sm shrink-0">₹{exp.amount.toLocaleString()}</span>
+                  </div>
+                  {exp.notes && <p className="text-[10px] text-slate-500">{exp.notes}</p>}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-bold bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded-full">
+                        {exp.category}
+                      </span>
+                      <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
+                        {exp.paymentMode}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => handleOpenModal(exp)}
+                        className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600"
+                        title="Edit Expense"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteExpense(exp.id)}
+                        className="p-1.5 rounded-lg bg-white border border-rose-200 text-rose-500"
+                        title="Delete Expense"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="py-10 text-center text-slate-400">
+              <p className="text-sm font-bold text-slate-600">No expenses recorded for {formattedMonthName}.</p>
+            </div>
+          )}
+          <div className="bg-[#181A1E] text-white p-3 rounded-2xl flex items-center justify-between text-xs font-extrabold">
+            <span>TOTAL ({filteredExpenses.length} BILLS)</span>
+            <span className="text-rose-400">₹{filteredExpenses.reduce((sum, e) => sum + e.amount, 0).toLocaleString()}</span>
+          </div>
+        </div>
+
+        {/* Master Table (Desktop >= md) */}
+        <div className="hidden md:block overflow-x-auto max-h-[560px] scrollbar-thin">
           <table className="w-full text-left text-xs border-collapse">
             
             <thead className="sticky top-0 bg-white/95 backdrop-blur-md z-20 shadow-xs border-b border-slate-200 text-[11px] font-extrabold text-slate-600">
@@ -2360,8 +2416,8 @@ export default function ExpenseManagementView() {
             </div>
 
             {/* Interactive Bar Chart Canvas */}
-            <div className="pt-2">
-              <div className="h-60 w-full bg-white/80 rounded-2xl p-3 border border-slate-200/70 flex items-end gap-1.5 sm:gap-2 justify-between">
+            <div className="pt-2 w-full overflow-x-auto scrollbar-none">
+              <div className="h-60 min-w-[520px] sm:min-w-0 w-full bg-white/80 rounded-2xl p-3 border border-slate-200/70 flex items-end gap-1.5 sm:gap-2 justify-between">
                 {annualMonthlyBreakdown.map((m) => {
                   const isCurrent = m.id === selectedMonth;
                   const isHovered = hoveredChartMonth?.id === m.id;
@@ -2624,8 +2680,8 @@ export default function ExpenseManagementView() {
       {/* MODAL 1: ADD CUSTOM CATEGORY (GIVE ANY NAME) */}
       {/* ========================================================================= */}
       {showNewCategoryModal && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[32px] p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-[32px] p-5 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200 max-h-[92dvh] overflow-y-auto">
             
             {/* Close Button */}
             <button 
@@ -2708,8 +2764,8 @@ export default function ExpenseManagementView() {
       {/* MODAL 2: LOG NEW EXPENSE / EDIT EXPENSE (WITH CUSTOM NAME SUPPORT) */}
       {/* ========================================================================= */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[32px] p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-[32px] p-5 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200 max-h-[92dvh] overflow-y-auto">
             
             {/* Close Button */}
             <button 

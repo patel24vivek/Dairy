@@ -713,9 +713,9 @@ export default function DailyMilkSheetView() {
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           {/* Month Selector Pill */}
-          <div className="flex items-center gap-2 bg-white border border-slate-200/90 px-3.5 py-1.5 rounded-full shadow-sm">
+          <div className="flex items-center gap-2 bg-white border border-slate-200/90 px-3 py-1.5 rounded-full shadow-sm">
             <Calendar className="w-3.5 h-3.5 text-slate-400" />
             <input 
               type="month" 
@@ -728,17 +728,17 @@ export default function DailyMilkSheetView() {
           {/* Download Monthly Sheet Button */}
           <button 
             onClick={handleDownloadCSV}
-            className="flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-bold px-4 py-2 rounded-full shadow-sm transition-all"
+            className="flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-full shadow-sm transition-all"
             title="Download CSV spreadsheet"
           >
             <Download className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Download CSV ({activeCategoryObj.name})</span>
+            <span>CSV ({activeCategoryObj.name})</span>
           </button>
 
           {/* Add Daily Data Button */}
           <button 
             onClick={() => handleOpenAddOrEdit(null)}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-[#FF5722] to-[#F4511E] hover:from-[#F4511E] hover:to-[#E64A19] text-white text-xs font-bold px-4 py-2 rounded-full shadow-md shadow-orange-500/25 transition-all"
+            className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-[#FF5722] to-[#F4511E] hover:from-[#F4511E] hover:to-[#E64A19] text-white text-xs font-bold px-4 py-2 rounded-full shadow-md shadow-orange-500/25 transition-all flex-1 sm:flex-initial"
           >
             <Plus className="w-4 h-4" />
             <span>Add Daily Entry</span>
@@ -1156,8 +1156,114 @@ export default function DailyMilkSheetView() {
           </div>
         </div>
 
-        {/* Master Table */}
-        <div className="overflow-x-auto max-h-[520px] scrollbar-thin">
+        {/* Mobile Cards View (< md) */}
+        <div className="md:hidden p-3 space-y-2.5 max-h-[540px] overflow-y-auto">
+          {computedRecords.map((row) => {
+            const isPending = row.totalMilk === 0;
+            const dateObj = new Date(row.date + 'T00:00:00');
+            const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+            const monthShort = dateObj.toLocaleDateString('en-US', { month: 'short' });
+            const dayFormatted = `${row.dayNumber} ${monthShort} (${dayName})`;
+
+            return (
+              <div
+                key={row.date}
+                className={`p-3 rounded-2xl border space-y-2 text-xs ${
+                  isPending ? 'bg-slate-50/50 border-slate-200/60' : 'bg-white border-slate-200 shadow-2xs'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-slate-900">{dayFormatted}</span>
+                    {row.totalMilk > 0 && (
+                      <span className="px-2 py-0.5 rounded-md bg-orange-100 text-orange-900 font-black text-[11px]">
+                        {row.totalMilk} L
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {row.totalAmount > 0 && (
+                      <span className="font-black text-emerald-700">₹{row.totalAmount.toLocaleString()}</span>
+                    )}
+                    <button
+                      onClick={() => handleOpenAddOrEdit(row)}
+                      className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900"
+                      title="Edit Full Entry"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-5 gap-1.5 text-center">
+                  <div>
+                    <span className="text-[9px] text-amber-700 font-bold block">AM (L)</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      disabled={selectedAnimal === 'combined'}
+                      value={row.morningMilk !== null && row.morningMilk !== undefined ? row.morningMilk : ''}
+                      onChange={(e) => handleInlineChange(row.date, 'morningMilk', e.target.value)}
+                      placeholder="—"
+                      className="w-full text-center font-bold text-amber-950 bg-amber-50/60 border border-amber-200/70 rounded-lg py-1 text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-amber-700 font-bold block">AM Fat</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      disabled={selectedAnimal === 'combined'}
+                      value={row.morningFat !== null && row.morningFat !== undefined ? row.morningFat : ''}
+                      onChange={(e) => handleInlineChange(row.date, 'morningFat', e.target.value)}
+                      placeholder="—"
+                      className="w-full text-center font-bold text-amber-800 bg-amber-100/50 border border-amber-200/70 rounded-lg py-1 text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-indigo-700 font-bold block">PM (L)</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      disabled={selectedAnimal === 'combined'}
+                      value={row.eveningMilk !== null && row.eveningMilk !== undefined ? row.eveningMilk : ''}
+                      onChange={(e) => handleInlineChange(row.date, 'eveningMilk', e.target.value)}
+                      placeholder="—"
+                      className="w-full text-center font-bold text-indigo-950 bg-indigo-50/60 border border-indigo-200/70 rounded-lg py-1 text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-indigo-700 font-bold block">PM Fat</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      disabled={selectedAnimal === 'combined'}
+                      value={row.eveningFat !== null && row.eveningFat !== undefined ? row.eveningFat : ''}
+                      onChange={(e) => handleInlineChange(row.date, 'eveningFat', e.target.value)}
+                      placeholder="—"
+                      className="w-full text-center font-bold text-indigo-800 bg-indigo-100/50 border border-indigo-200/70 rounded-lg py-1 text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-slate-500 font-bold block">₹ / L</span>
+                    <input
+                      type="number"
+                      step="0.5"
+                      disabled={selectedAnimal === 'combined'}
+                      value={row.ratePerLiter || ''}
+                      onChange={(e) => handleInlineChange(row.date, 'ratePerLiter', e.target.value)}
+                      placeholder="84"
+                      className="w-full text-center font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded-lg py-1 text-[11px]"
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Master Table (Desktop >= md) */}
+        <div className="hidden md:block overflow-x-auto max-h-[520px] scrollbar-thin">
           <table className="w-full text-left text-xs border-collapse">
             
             <thead className="sticky top-0 bg-white/95 backdrop-blur-md z-20 shadow-xs border-b border-slate-200">
@@ -1493,7 +1599,8 @@ export default function DailyMilkSheetView() {
               <div className="h-64 w-full bg-gradient-to-b from-slate-50/60 to-white rounded-2xl p-4 border border-slate-100 flex flex-col justify-between">
                 
                 {/* Visual Chart Bars Container */}
-                <div className="h-44 w-full flex items-end gap-1 sm:gap-2 px-1">
+                <div className="w-full overflow-x-auto scrollbar-none">
+                <div className="h-44 min-w-[520px] sm:min-w-0 w-full flex items-end gap-1 sm:gap-2 px-1">
                   {chartDays.map((d) => {
                     const isHovered = hoveredDay === d.date;
 
@@ -1604,6 +1711,7 @@ export default function DailyMilkSheetView() {
 
                     return null;
                   })}
+                </div>
                 </div>
 
                 {/* X-Axis Legend */}
@@ -1854,7 +1962,8 @@ export default function DailyMilkSheetView() {
             </span>
           </div>
 
-          <div className="h-44 w-full flex items-end gap-2 sm:gap-3 pt-2">
+          <div className="w-full overflow-x-auto scrollbar-none">
+          <div className="h-44 min-w-[500px] sm:min-w-0 w-full flex items-end gap-2 sm:gap-3 pt-2">
             {annualMonthlyReport.map((m) => {
               const barHeightPx = Math.max(Math.round((m.totalLiters / maxAnnualMilk) * 135), 14);
               const isHovered = hoveredAnnualMonth === m.id;
@@ -1902,6 +2011,7 @@ export default function DailyMilkSheetView() {
               );
             })}
           </div>
+          </div>
         </div>
 
       </div>
@@ -1910,8 +2020,8 @@ export default function DailyMilkSheetView() {
       {/* MINIMAL MODAL: ADD / EDIT DAILY MILK RECORD */}
       {/* ========================================================================= */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[32px] p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-[32px] p-5 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200 max-h-[92dvh] overflow-y-auto">
             
             {/* Close Button */}
             <button 

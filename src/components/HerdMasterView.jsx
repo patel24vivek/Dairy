@@ -218,7 +218,7 @@ export default function HerdMasterView() {
           <p className="text-xs text-slate-500 mt-0.5">Per-head biometric identification, parity, Days in Milk (DIM), lactation curve & pedigree records</p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto flex-wrap">
+        <div className="flex items-center gap-2.5 w-full sm:w-auto flex-wrap">
           {/* Breed Dropdown */}
           <div className="relative">
             <select
@@ -238,21 +238,21 @@ export default function HerdMasterView() {
           </div>
 
           {/* Search Input */}
-          <div className="relative">
+          <div className="relative flex-1 sm:flex-initial min-w-[160px]">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search Tag, Name, Stall..."
-              className="bg-white pl-8 pr-4 py-2 rounded-full text-xs text-slate-800 placeholder-slate-400 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 w-44 sm:w-56 shadow-sm"
+              className="bg-white pl-8 pr-4 py-2 rounded-full text-xs text-slate-800 placeholder-slate-400 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/10 w-full sm:w-56 shadow-sm"
             />
           </div>
 
           {/* Register Buffalo Button */}
           <button
             onClick={openRegisterModal}
-            className="bg-[#FF5722] hover:bg-[#E65100] text-white text-xs font-bold px-4 py-2 rounded-full shadow-sm flex items-center gap-1.5 transition-colors"
+            className="bg-[#FF5722] hover:bg-[#E65100] text-white text-xs font-bold px-4 py-2 rounded-full shadow-sm flex items-center gap-1.5 transition-colors w-full sm:w-auto justify-center"
           >
             <Plus className="w-4 h-4" /> Register Buffalo
           </button>
@@ -304,7 +304,69 @@ export default function HerdMasterView() {
             <span className="text-[11px] text-slate-400">Click any row to inspect dossier</span>
           </div>
 
-          <div className="overflow-x-auto mt-3">
+          {/* Mobile Animal Cards (< md) */}
+          <div className="md:hidden mt-3 space-y-2.5">
+            {filteredAnimals.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400">No animals match your filter.</div>
+            ) : (
+              filteredAnimals.map((animal) => {
+                const isSelected = animal.id === selectedAnimalId;
+                return (
+                  <div
+                    key={animal.id}
+                    onClick={() => {
+                      setSelectedAnimalId(animal.id);
+                      const el = document.querySelector('#animal-dossier');
+                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                      isSelected ? 'bg-orange-50/50 border-orange-300 shadow-xs' : 'bg-slate-50/60 border-slate-200/80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`w-8 h-8 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 ${
+                          animal.statusType === 'alert' ? 'bg-amber-100 text-amber-900' : isSelected ? 'bg-[#FF5722] text-white' : 'bg-white text-slate-800 border border-slate-200'
+                        }`}>
+                          #{animal.id}
+                        </div>
+                        <div className="min-w-0">
+                          <span className="font-extrabold text-slate-900 text-xs block truncate">{animal.tag} • {animal.name}</span>
+                          <span className="text-[11px] text-slate-500">{animal.breed} • Lact. {animal.parity} • {animal.stall}</span>
+                        </div>
+                      </div>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                        animal.statusType === 'alert'
+                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                          : animal.statusType === 'info'
+                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                            : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      }`}>
+                        {animal.status}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 mt-2.5 pt-2 border-t border-slate-200/70 text-[11px]">
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">Yield</span>
+                        <span className="font-extrabold text-slate-900">{animal.yieldDaily > 0 ? `${animal.yieldDaily} L` : '--'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">Fat / SNF</span>
+                        <span className="font-bold text-slate-700">{animal.fat > 0 ? `${animal.fat}% / ${animal.snf}%` : '--'}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] text-slate-400 block">DIM</span>
+                        <span className="font-bold text-slate-800">{animal.dim > 0 ? `${animal.dim}d` : 'Dry'}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Table (>= md) */}
+          <div className="hidden md:block overflow-x-auto mt-3">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="text-[10px] uppercase font-bold text-slate-400 border-b border-slate-100 pb-2">
@@ -426,7 +488,7 @@ export default function HerdMasterView() {
         </div>
 
         {/* RIGHT COLUMN: SELECTED BUFFALO DOSSIER DEEP-DIVE (4 Cols) */}
-        <div className="lg:col-span-4 bg-white rounded-[24px] p-5 shadow-sm border border-slate-200/70 space-y-4">
+        <div id="animal-dossier" className="lg:col-span-4 bg-white rounded-[24px] p-5 shadow-sm border border-slate-200/70 space-y-4">
           {!selectedAnimal ? (
             <div className="py-12 text-center text-slate-400 text-xs space-y-2">
               <p className="font-bold text-slate-600 text-sm">No Animals Registered</p>
