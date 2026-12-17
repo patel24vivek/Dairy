@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { api } from '../api/client.js';
 import XLSX from 'xlsx-js-style';
 import { 
   Receipt, 
@@ -59,6 +60,7 @@ export default function ExpenseManagementView() {
   // Quick Add Custom Category Modal state
   const [showNewCategoryModal, setShowNewCategoryModal] = useState(false);
   const [newCategoryNameInput, setNewCategoryNameInput] = useState('');
+  const [apiError, setApiError] = useState('');
 
   // Period Options: Whole Yearly + 12 Individual Months of 2026
   const monthsList = [
@@ -182,14 +184,7 @@ export default function ExpenseManagementView() {
   ];
 
   // User-defined Custom Categories (Users can give ANY name to categories!)
-  const [customCategories, setCustomCategories] = useState([
-    { 
-      id: 'Diesel & Machinery', 
-      label: 'Diesel & Fuel', 
-      sublabel: 'કસ્ટમ કેટેગરી', 
-      isCustom: true 
-    }
-  ]);
+  const [customCategories, setCustomCategories] = useState([]);
 
   // Combined Categories for Filter Deck & Selectors
   const allCategories = useMemo(() => {
@@ -223,77 +218,21 @@ export default function ExpenseManagementView() {
     { item: 'Other / Custom Expense', category: 'Custom', defaultPrice: 2500 },
   ];
 
-  // Helper to generate realistic farm bills for all 12 months of 2026
-  const generateInitialExpenses = () => {
-    const list = [
-      // October 2026 (Actual current master data)
-      { id: 101, date: '2026-10-02', item: 'Tuver Chunni (તુવેર ચૂની)', category: 'Feed & Nutrition', amount: 18500, paidTo: 'Patel Agro Feeds, Anand', paymentMode: 'UPI / GPay', status: 'Paid', notes: '10 bags high-protein tuver chunni' },
-      { id: 102, date: '2026-10-05', item: 'Khod - Bhusu (ખોળ અને ભૂસું)', category: 'Feed & Nutrition', amount: 34000, paidTo: 'Kisan Oil Mill & Grain Store', paymentMode: 'Bank Transfer', status: 'Paid', notes: '20 bags cottonseed/mustard cake + wheat straw' },
-      { id: 103, date: '2026-10-07', item: 'Daily Labour for Cutting Charo (ઘાસ કાપવાની દૈનિક મજૂરી)', category: 'Labor & Salaries', amount: 4800, paidTo: 'Farm Daily Crew (6 workers)', paymentMode: 'Cash', status: 'Paid', notes: 'Week 1 green fodder harvesting & chaffing' },
-      { id: 104, date: '2026-10-08', item: 'Sarso Nu Tel (સરસવનું તેલ)', category: 'Feed & Nutrition', amount: 2400, paidTo: 'Shreeji Grocery & Provisions', paymentMode: 'UPI', status: 'Paid', notes: '15L cold-pressed mustard oil for buffalo coat & digestive fat boost' },
-      { id: 105, date: '2026-10-10', item: 'Doctor Fees (પશુ ડૉક્ટર ફી)', category: 'Veterinary & Health', amount: 2500, paidTo: 'Dr. R. K. Mehta (Veterinary Surgeon)', paymentMode: 'Cash', status: 'Paid', notes: 'Routine herd fertility checkup & pregnancy diagnosis (PD)' },
-      { id: 106, date: '2026-10-12', item: 'Green Charo (લીલો ચારો)', category: 'Feed & Nutrition', amount: 8500, paidTo: 'Mahadev Fodder Suppliers', paymentMode: 'UPI', status: 'Paid', notes: 'Fresh Napier & Lucerne grass lot (2.5 Tons)' },
-      { id: 107, date: '2026-10-14', item: 'Daily Labour for Cutting Charo (ઘાસ કાપવાની દૈનિક મજૂરી)', category: 'Labor & Salaries', amount: 4800, paidTo: 'Farm Daily Crew', paymentMode: 'Cash', status: 'Paid', notes: 'Week 2 harvesting & feeding operations' },
-      { id: 108, date: '2026-10-15', item: 'Chain (સાંકળ / પશુ બાંધવાની ચેન)', category: 'Hardware & Maint', amount: 4200, paidTo: 'Ambica Hardware & Steel', paymentMode: 'UPI', status: 'Paid', notes: 'Heavy-duty galvanised tethering chains and O-rings for Shed B stalls' },
-      { id: 109, date: '2026-10-16', item: 'Madicin (દવાઓ / સારવાર)', category: 'Veterinary & Health', amount: 3600, paidTo: 'Sanjivani Vet Pharma', paymentMode: 'UPI', status: 'Paid', notes: 'Calcium bolus, mastitis intramammary tubes & deworming doses' },
-      { id: 110, date: '2026-10-18', item: 'Bear Charo (બહારનો ચારો)', category: 'Feed & Nutrition', amount: 16000, paidTo: 'Kutch Dry Grass Logistics', paymentMode: 'Bank Transfer', status: 'Paid', notes: 'Dry sorghum & hay stock (4 Tons)' },
-      { id: 111, date: '2026-10-20', item: 'Internet Bill (ઇન્ટરનેટ બિલ)', category: 'Utilities & Bills', amount: 1499, paidTo: 'Jio Fiber Broadband', paymentMode: 'Auto-Debit', status: 'Paid', notes: 'High-speed shed fiber internet for IoT collars, milk meter & CCTV' },
-      { id: 112, date: '2026-10-22', item: 'Light Bill / Electricity (લાઇટ બિલ)', category: 'Utilities & Bills', amount: 18450, paidTo: 'UGVCL / Electricity Board', paymentMode: 'Net Banking', status: 'Paid', notes: 'Commercial 3-phase power for 2000L Chiller, Milking Parlor & Chaff Cutter' },
-      { id: 113, date: '2026-10-25', item: 'Monthly Salary (સ્ટાફનો માસિક પગાર)', category: 'Labor & Salaries', amount: 55000, paidTo: 'Shed Milkers & Permanent Hands', paymentMode: 'Bank Transfer', status: 'Paid', notes: 'Salaries for Ramesh Kumar (Head Milker), Suresh Yadav, and 2 assistants' },
-      { id: 114, date: '2026-10-26', item: 'EMI (લોન / સાધન હપ્તા)', category: 'Loans & EMI', amount: 22500, paidTo: 'HDFC Bank Agri Finance', paymentMode: 'Auto-Debit', status: 'Paid', notes: 'Monthly loan installment for Tractor & Chiller tank' },
-      { id: 115, date: '2026-10-27', item: 'Daily Labour for Cutting Charo (ઘાસ કાપવાની દૈનિક મજૂરી)', category: 'Labor & Salaries', amount: 4800, paidTo: 'Farm Daily Crew', paymentMode: 'Cash', status: 'Paid', notes: 'Week 4 fodder operations' },
-      { id: 116, date: '2026-10-27', item: 'Tuver Chunni (તુવેર ચૂની)', category: 'Feed & Nutrition', amount: 18500, paidTo: 'Patel Agro Feeds', paymentMode: 'UPI', status: 'Paid', notes: 'Second fortnightly feed restock (10 bags)' },
-      { id: 117, date: '2026-10-28', item: 'Diesel for Silage Cutter & Tractor (50L)', category: 'Diesel & Machinery', amount: 4750, paidTo: 'Nayara Energy / Highway Bunk', paymentMode: 'UPI / GPay', status: 'Paid', notes: 'Fuel for silage harvesting machine & shed generator' },
+  const [expenses, setExpenses] = useState([]);
+  const [allSalesForRevenue, setAllSalesForRevenue] = useState([]);
 
-      // June 2026 (Summer peak feeding & power bills)
-      { id: 201, date: '2026-06-02', item: 'Tuver Chunni (તુવેર ચૂની)', category: 'Feed & Nutrition', amount: 18000, paidTo: 'Patel Agro Feeds, Anand', paymentMode: 'UPI / GPay', status: 'Paid', notes: '10 bags high-protein tuver chunni' },
-      { id: 202, date: '2026-06-04', item: 'Khod - Bhusu (ખોળ અને ભૂસું)', category: 'Feed & Nutrition', amount: 33500, paidTo: 'Kisan Oil Mill & Grain Store', paymentMode: 'Bank Transfer', status: 'Paid', notes: 'Cottonseed cake and wheat straw bulk delivery' },
-      { id: 203, date: '2026-06-06', item: 'Daily Labour for Cutting Charo (ઘાસ કાપવાની દૈનિક મજૂરી)', category: 'Labor & Salaries', amount: 4800, paidTo: 'Farm Daily Crew', paymentMode: 'Cash', status: 'Paid', notes: 'Summer grass harvest week 1' },
-      { id: 204, date: '2026-06-08', item: 'Sarso Nu Tel (સરસવનું તેલ)', category: 'Feed & Nutrition', amount: 2400, paidTo: 'Shreeji Grocery & Provisions', paymentMode: 'UPI', status: 'Paid', notes: '15L cold-pressed mustard oil' },
-      { id: 205, date: '2026-06-10', item: 'Doctor Fees (પશુ ડૉક્ટર ફી)', category: 'Veterinary & Health', amount: 2300, paidTo: 'Dr. R. K. Mehta (Vet Surgeon)', paymentMode: 'Cash', status: 'Paid', notes: 'Routine pregnancy diagnosis & vaccination' },
-      { id: 206, date: '2026-06-12', item: 'Green Charo (લીલો ચારો)', category: 'Feed & Nutrition', amount: 8000, paidTo: 'Mahadev Fodder Suppliers', paymentMode: 'UPI', status: 'Paid', notes: 'Summer Napier grass lot (2.5 Tons)' },
-      { id: 207, date: '2026-06-14', item: 'Daily Labour for Cutting Charo (ઘાસ કાપવાની દૈનિક મજૂરી)', category: 'Labor & Salaries', amount: 4800, paidTo: 'Farm Daily Crew', paymentMode: 'Cash', status: 'Paid', notes: 'Week 2 harvesting & feeding' },
-      { id: 208, date: '2026-06-15', item: 'Chain (સાંકળ / પશુ બાંધવાની ચેન)', category: 'Hardware & Maint', amount: 3850, paidTo: 'Ambica Hardware & Steel', paymentMode: 'UPI', status: 'Paid', notes: 'Calf tethering chains and replacement hooks' },
-      { id: 209, date: '2026-06-16', item: 'Madicin (દવાઓ / સારવાર)', category: 'Veterinary & Health', amount: 3500, paidTo: 'Sanjivani Vet Pharma', paymentMode: 'UPI', status: 'Paid', notes: 'Electrolyte powders & deworming doses' },
-      { id: 210, date: '2026-06-18', item: 'Bear Charo (બહારનો ચારો)', category: 'Feed & Nutrition', amount: 15200, paidTo: 'Kutch Dry Grass Logistics', paymentMode: 'Bank Transfer', status: 'Paid', notes: 'Dry sorghum & hay stock (3.8 Tons)' },
-      { id: 211, date: '2026-06-20', item: 'Internet Bill (ઇન્ટરનેટ બિલ)', category: 'Utilities & Bills', amount: 1499, paidTo: 'Jio Fiber Broadband', paymentMode: 'Auto-Debit', status: 'Paid', notes: 'High-speed shed fiber internet' },
-      { id: 212, date: '2026-06-22', item: 'Light Bill / Electricity (લાઇટ બિલ)', category: 'Utilities & Bills', amount: 19200, paidTo: 'UGVCL / Electricity Board', paymentMode: 'Net Banking', status: 'Paid', notes: '3-phase power for Chiller & cooling fans during peak heat' },
-      { id: 213, date: '2026-06-25', item: 'Monthly Salary (સ્ટાફનો માસિક પગાર)', category: 'Labor & Salaries', amount: 55000, paidTo: 'Shed Milkers & Permanent Hands', paymentMode: 'Bank Transfer', status: 'Paid', notes: 'Salaries for Ramesh Kumar and 3 farm hands' },
-      { id: 214, date: '2026-06-26', item: 'EMI (લોન / સાધન હપ્તા)', category: 'Loans & EMI', amount: 22500, paidTo: 'HDFC Bank Agri Finance', paymentMode: 'Auto-Debit', status: 'Paid', notes: 'Tractor & Chiller monthly installment' },
-      { id: 215, date: '2026-06-27', item: 'Daily Labour for Cutting Charo (ઘાસ કાપવાની દૈનિક મજૂરી)', category: 'Labor & Salaries', amount: 4800, paidTo: 'Farm Daily Crew', paymentMode: 'Cash', status: 'Paid', notes: 'Week 4 fodder operations' },
-      { id: 216, date: '2026-06-28', item: 'Diesel for Silage Cutter & Tractor (50L)', category: 'Diesel & Machinery', amount: 5100, paidTo: 'Nayara Energy / Highway Bunk', paymentMode: 'UPI / GPay', status: 'Paid', notes: 'Silage cutter and emergency generator diesel' },
-      { id: 217, date: '2026-06-29', item: 'Tuver Chunni (તુવેર ચૂની)', category: 'Feed & Nutrition', amount: 18000, paidTo: 'Patel Agro Feeds', paymentMode: 'UPI', status: 'Paid', notes: 'Feed restock lot 2' },
-    ];
-
-    // Seed remaining months of 2026 with consistent authentic recurring OPEX
-    const otherMonths = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-07', '2026-08', '2026-09', '2026-11', '2026-12'];
-    otherMonths.forEach((mId, mIdx) => {
-      const pId = (mIdx + 3) * 100;
-      list.push(
-        { id: pId + 1, date: `${mId}-02`, item: 'Tuver Chunni (તુવેર ચૂની)', category: 'Feed & Nutrition', amount: 18200, paidTo: 'Patel Agro Feeds, Anand', paymentMode: 'UPI / GPay', status: 'Paid', notes: 'Fortnightly feed ration' },
-        { id: pId + 2, date: `${mId}-05`, item: 'Khod - Bhusu (ખોળ અને ભૂસું)', category: 'Feed & Nutrition', amount: 33800, paidTo: 'Kisan Oil Mill & Grain Store', paymentMode: 'Bank Transfer', status: 'Paid', notes: 'Concentrate & dry wheat straw' },
-        { id: pId + 3, date: `${mId}-07`, item: 'Daily Labour for Cutting Charo (ઘાસ કાપવાની દૈનિક મજૂરી)', category: 'Labor & Salaries', amount: 4800, paidTo: 'Farm Daily Crew', paymentMode: 'Cash', status: 'Paid', notes: 'Harvesting & chaffing wages' },
-        { id: pId + 4, date: `${mId}-08`, item: 'Sarso Nu Tel (સરસવનું તેલ)', category: 'Feed & Nutrition', amount: 2400, paidTo: 'Shreeji Grocery & Provisions', paymentMode: 'UPI', status: 'Paid', notes: 'Mustard oil fat booster' },
-        { id: pId + 5, date: `${mId}-10`, item: 'Doctor Fees (પશુ ડૉક્ટર ફી)', category: 'Veterinary & Health', amount: 2400, paidTo: 'Dr. R. K. Mehta', paymentMode: 'Cash', status: 'Paid', notes: 'Monthly herd health visit' },
-        { id: pId + 6, date: `${mId}-12`, item: 'Green Charo (લીલો ચારો)', category: 'Feed & Nutrition', amount: 8400, paidTo: 'Mahadev Fodder Suppliers', paymentMode: 'UPI', status: 'Paid', notes: 'Fresh green fodder delivery' },
-        { id: pId + 7, date: `${mId}-14`, item: 'Daily Labour for Cutting Charo (ઘાસ કાપવાની દૈનિક મજૂરી)', category: 'Labor & Salaries', amount: 4800, paidTo: 'Farm Daily Crew', paymentMode: 'Cash', status: 'Paid', notes: 'Harvesting wages week 2' },
-        { id: pId + 8, date: `${mId}-15`, item: 'Chain (સાંકળ / પશુ બાંધવાની ચેન)', category: 'Hardware & Maint', amount: 4100, paidTo: 'Ambica Hardware & Steel', paymentMode: 'UPI', status: 'Paid', notes: 'Tethering maintenance & chains' },
-        { id: pId + 9, date: `${mId}-16`, item: 'Madicin (દવાઓ / સારવાર)', category: 'Veterinary & Health', amount: 3500, paidTo: 'Sanjivani Vet Pharma', paymentMode: 'UPI', status: 'Paid', notes: 'Deworming & calcium gel' },
-        { id: pId + 10, date: `${mId}-18`, item: 'Bear Charo (બહારનો ચારો)', category: 'Feed & Nutrition', amount: 15800, paidTo: 'Kutch Dry Grass Logistics', paymentMode: 'Bank Transfer', status: 'Paid', notes: 'Dry sorghum & hay lot' },
-        { id: pId + 11, date: `${mId}-20`, item: 'Internet Bill (ઇન્ટરનેટ બિલ)', category: 'Utilities & Bills', amount: 1499, paidTo: 'Jio Fiber Broadband', paymentMode: 'Auto-Debit', status: 'Paid', notes: 'Monthly shed internet' },
-        { id: pId + 12, date: `${mId}-22`, item: 'Light Bill / Electricity (લાઇટ બિલ)', category: 'Utilities & Bills', amount: 18600, paidTo: 'UGVCL / Electricity Board', paymentMode: 'Net Banking', status: 'Paid', notes: 'Commercial chilling & parlor power' },
-        { id: pId + 13, date: `${mId}-25`, item: 'Monthly Salary (સ્ટાફનો માસિક પગાર)', category: 'Labor & Salaries', amount: 55000, paidTo: 'Shed Milkers & Permanent Hands', paymentMode: 'Bank Transfer', status: 'Paid', notes: 'Monthly staff salaries' },
-        { id: pId + 14, date: `${mId}-26`, item: 'EMI (લોન / સાધન હપ્તા)', category: 'Loans & EMI', amount: 22500, paidTo: 'HDFC Bank Agri Finance', paymentMode: 'Auto-Debit', status: 'Paid', notes: 'Tractor loan installment' },
-        { id: pId + 15, date: `${mId}-27`, item: 'Daily Labour for Cutting Charo (ઘાસ કાપવાની દૈનિક મજૂરી)', category: 'Labor & Salaries', amount: 4800, paidTo: 'Farm Daily Crew', paymentMode: 'Cash', status: 'Paid', notes: 'Week 4 fodder wages' },
-        { id: pId + 16, date: `${mId}-28`, item: 'Diesel for Silage Cutter & Tractor (50L)', category: 'Diesel & Machinery', amount: 4900, paidTo: 'Nayara Energy', paymentMode: 'UPI / GPay', status: 'Paid', notes: 'Tractor diesel & cutter fuel' },
-        { id: pId + 17, date: `${mId}-29`, item: 'Tuver Chunni (તુવેર ચૂની)', category: 'Feed & Nutrition', amount: 18100, paidTo: 'Patel Agro Feeds', paymentMode: 'UPI', status: 'Paid', notes: 'Second half feed restock' }
-      );
-    });
-
-    return list;
-  };
-
-  const [expenses, setExpenses] = useState(generateInitialExpenses);
+  useEffect(() => {
+    setApiError('');
+    Promise.all([api.getExpenses('2026-ALL'), api.getExpenseCategories(), api.getSales('ALL')])
+      .then(([expData, catData, salesData]) => {
+        if (Array.isArray(expData)) setExpenses(expData);
+        if (Array.isArray(catData)) setCustomCategories(catData);
+        if (Array.isArray(salesData)) setAllSalesForRevenue(salesData);
+      })
+      .catch((err) => {
+        setApiError(err.message || 'Failed to load expenses or revenue from server');
+      });
+  }, []);
 
   // Active Expenses: if '2026-ALL', include all 12 months; otherwise filter to specific selected month
   const monthExpenses = useMemo(() => {
@@ -393,8 +332,9 @@ export default function ExpenseManagementView() {
   };
 
   // Save Modal
-  const handleSaveExpense = (e) => {
+  const handleSaveExpense = async (e) => {
     e.preventDefault();
+    setApiError('');
     const amountNum = parseFloat(formData.amount) || 0;
 
     const resolvedCategory = isCustomCategory 
@@ -405,58 +345,67 @@ export default function ExpenseManagementView() {
       ? (customItemInput.trim() || 'Custom Farm Expense')
       : formData.item;
 
-    // Automatically register any new custom category into customCategories list
-    if (
-      resolvedCategory && 
-      !defaultCategories.some(c => c.id.toLowerCase() === resolvedCategory.toLowerCase()) && 
-      !customCategories.some(c => c.id.toLowerCase() === resolvedCategory.toLowerCase())
-    ) {
-      setCustomCategories(prev => [
-        ...prev, 
-        { id: resolvedCategory, label: resolvedCategory, sublabel: 'કસ્ટમ કેટેગરી', isCustom: true }
-      ]);
-    }
+    try {
+      // Automatically register any new custom category into customCategories list
+      if (
+        resolvedCategory && 
+        !defaultCategories.some(c => c.id.toLowerCase() === resolvedCategory.toLowerCase()) && 
+        !customCategories.some(c => c.id.toLowerCase() === resolvedCategory.toLowerCase())
+      ) {
+        const newCat = { id: resolvedCategory, label: resolvedCategory, sublabel: 'કસ્ટમ કેટેગરી', isCustom: true };
+        const savedCat = await api.createExpenseCategory(newCat);
+        setCustomCategories(prev => [...prev, savedCat]);
+      }
 
-    if (editingExpenseId) {
-      setExpenses(prev => prev.map(exp => exp.id === editingExpenseId ? {
-        ...exp,
-        ...formData,
-        item: resolvedItem,
-        category: resolvedCategory,
-        amount: amountNum
-      } : exp));
-    } else {
-      const newEntry = {
-        id: Date.now(),
-        ...formData,
-        item: resolvedItem,
-        category: resolvedCategory,
-        amount: amountNum
-      };
-      setExpenses(prev => [newEntry, ...prev]);
-    }
+      if (editingExpenseId) {
+        const updatedFields = {
+          ...formData,
+          item: resolvedItem,
+          category: resolvedCategory,
+          amount: amountNum
+        };
+        const updated = await api.updateExpense(editingExpenseId, updatedFields);
+        setExpenses(prev => prev.map(exp => exp.id === editingExpenseId ? updated : exp));
+      } else {
+        const newEntry = {
+          id: Date.now(),
+          ...formData,
+          item: resolvedItem,
+          category: resolvedCategory,
+          amount: amountNum
+        };
+        const created = await api.createExpense(newEntry);
+        setExpenses(prev => [created, ...prev]);
+      }
 
-    setShowAddModal(false);
+      setShowAddModal(false);
+    } catch (err) {
+      setApiError(err.message || 'Failed to save expense');
+    }
   };
 
   // Create Custom Category directly from Filter Bar
-  const handleCreateCustomCategory = (e) => {
+  const handleCreateCustomCategory = async (e) => {
     e.preventDefault();
     const trimmed = newCategoryNameInput.trim();
     if (!trimmed) return;
+    setApiError('');
 
-    if (
-      !defaultCategories.some(c => c.id.toLowerCase() === trimmed.toLowerCase()) &&
-      !customCategories.some(c => c.id.toLowerCase() === trimmed.toLowerCase())
-    ) {
-      setCustomCategories(prev => [
-        ...prev, 
-        { id: trimmed, label: trimmed, sublabel: 'કસ્ટમ કેટેગરી', isCustom: true }
-      ]);
+    try {
+      if (
+        !defaultCategories.some(c => c.id.toLowerCase() === trimmed.toLowerCase()) &&
+        !customCategories.some(c => c.id.toLowerCase() === trimmed.toLowerCase())
+      ) {
+        const newCat = { id: trimmed, label: trimmed, sublabel: 'કસ્ટમ કેટેગરી', isCustom: true };
+        const savedCat = await api.createExpenseCategory(newCat);
+        setCustomCategories(prev => [...prev, savedCat]);
+      }
+      setSelectedCategory(trimmed);
+      setNewCategoryNameInput('');
+      setShowNewCategoryModal(false);
+    } catch (err) {
+      setApiError(err.message || 'Failed to create custom category');
     }
-    setSelectedCategory(trimmed);
-    setNewCategoryNameInput('');
-    setShowNewCategoryModal(false);
   };
 
   // Remove a custom category filter
@@ -471,9 +420,14 @@ export default function ExpenseManagementView() {
   };
 
   // Delete Expense
-  const handleDeleteExpense = (id) => {
-    if (window.confirm('Are you sure you want to delete this expense record?')) {
+  const handleDeleteExpense = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this expense record?')) return;
+    setApiError('');
+    try {
+      await api.deleteExpense(id);
       setExpenses(prev => prev.filter(e => e.id !== id));
+    } catch (err) {
+      setApiError(err.message || 'Failed to delete expense');
     }
   };
 
@@ -490,23 +444,18 @@ export default function ExpenseManagementView() {
     });
   }, [monthExpenses, selectedCategory, searchQuery]);
 
-  // Monthly Milk Revenue Map for all 12 months in 2026 (matching DailyMilkSheetView)
-  const monthlyMilkRevenueMap = useMemo(() => ({
-    '2026-01': 1035480,
-    '2026-02': 967800,
-    '2026-03': 1107770,
-    '2026-04': 1066800,
-    '2026-05': 993950,
-    '2026-06': 955560,
-    '2026-07': 1025850,
-    '2026-08': 1081200,
-    '2026-09': 1053120,
-    '2026-10': 944358,
-    '2026-11': 996075,
-    '2026-12': 1047750,
-  }), []);
+  // Live Monthly Milk Revenue Map computed from saved MilkSales
+  const monthlyMilkRevenueMap = useMemo(() => {
+    const map = {};
+    for (const sale of allSalesForRevenue) {
+      const m = sale.month || (sale.date ? sale.date.slice(0, 7) : '');
+      if (!m) continue;
+      map[m] = (map[m] || 0) + (Number(sale.totalAmount) || 0);
+    }
+    return map;
+  }, [allSalesForRevenue]);
 
-  // Total Annual Milk Revenue (sum of 12 months = ₹1,22,75,913 (~₹1.23 Cr))
+  // Total Annual Milk Revenue from saved MilkSales
   const totalAnnualMilkRevenue = useMemo(() => {
     return Object.values(monthlyMilkRevenueMap).reduce((sum, val) => sum + val, 0);
   }, [monthlyMilkRevenueMap]);
@@ -526,10 +475,10 @@ export default function ExpenseManagementView() {
     const defaultIds = ['Feed & Nutrition', 'Labor & Salaries', 'Utilities & Bills', 'Veterinary & Health', 'Hardware & Maint', 'Loans & EMI'];
     const customTotal = monthExpenses.filter(e => !defaultIds.includes(e.category)).reduce((sum, e) => sum + e.amount, 0);
 
-    // Dynamic Milk Revenue: Full Year revenue if '2026-ALL', or month revenue
+    // Dynamic Milk Revenue: Full Year revenue if '2026-ALL', or actual month sales revenue
     const periodMilkRevenue = selectedMonth === '2026-ALL'
       ? totalAnnualMilkRevenue
-      : (monthlyMilkRevenueMap[selectedMonth] || 944358);
+      : (monthlyMilkRevenueMap[selectedMonth] || 0);
 
     const netProfit = periodMilkRevenue - totalOPEX;
     const profitMargin = ((netProfit / (periodMilkRevenue || 1)) * 100).toFixed(1);
@@ -1353,6 +1302,12 @@ export default function ExpenseManagementView() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 pb-12">
+      {apiError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold px-4 py-2.5 rounded-2xl flex items-center justify-between">
+          <span>⚠️ {apiError}</span>
+          <button onClick={() => setApiError('')} className="text-rose-500 hover:text-rose-800"><X className="w-4 h-4" /></button>
+        </div>
+      )}
       
       {/* ========================================================================= */}
       {/* TOP CONTROLS & ACTIONS BAR WITH BALANCED SPACING */}

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { api } from '../api/client.js';
 import { 
   Search, 
   Plus, 
@@ -24,162 +25,148 @@ export default function HerdMasterView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBreed, setSelectedBreed] = useState('All Breeds');
   const [selectedStatus, setSelectedStatus] = useState('All');
-  const [selectedAnimalId, setSelectedAnimalId] = useState(104);
+  const [selectedAnimalId, setSelectedAnimalId] = useState(null);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [editingAnimalId, setEditingAnimalId] = useState(null);
+  const [showHealthModal, setShowHealthModal] = useState(false);
+  const [healthNoteInput, setHealthNoteInput] = useState('');
+  const [healthStatusInput, setHealthStatusInput] = useState('Milking');
+  const [apiError, setApiError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Sample authentic herd data based on the blueprint
-  const [animals, setAnimals] = useState([
-    {
-      id: 104,
-      tag: '#MUR-104',
-      name: 'Kalyani',
-      breed: 'Murrah',
-      parity: 3,
-      dim: 62,
-      yieldDaily: 16.2,
-      yieldAm: 8.8,
-      yieldPm: 7.4,
-      fat: 7.8,
-      snf: 9.2,
-      status: 'Milking',
-      statusType: 'success',
-      stall: 'Bay A-04',
-      dob: '14 Aug 2021',
-      purchaseDate: '10 Jan 2023',
-      purchaseCost: 120000,
-      lifetimeYield: 3420,
-      lifetimeRevenue: 287280,
-      sire: 'Buland-A1 (NDDB Elite)',
-      dam: 'Tag #MUR-012 (4,200 L)',
-      lastCalving: '26 Aug 2026',
-      healthNotes: 'All 4 teats healthy. FMD booster administered 12 Sep 2026.'
-    },
-    {
-      id: 78,
-      tag: '#MEH-078',
-      name: 'Shama',
-      breed: 'Mehsani',
-      parity: 2,
-      dim: 145,
-      yieldDaily: 5.5,
-      yieldAm: 2.1,
-      yieldPm: 3.4,
-      fat: 6.9,
-      snf: 8.7,
-      status: 'Under Treatment',
-      statusType: 'alert',
-      stall: 'Bay B-02',
-      dob: '02 Mar 2022',
-      purchaseDate: '15 May 2024',
-      purchaseCost: 95000,
-      lifetimeYield: 1840,
-      lifetimeRevenue: 154560,
-      sire: 'Mehsani-Sardar M-4',
-      dam: 'Tag #MEH-008 (3,600 L)',
-      lastCalving: '04 Jun 2026',
-      healthNotes: 'Mastitis suspect in Rear-Left quarter. Electrical conductivity 6.9 mS/cm. Milk withheld.'
-    },
-    {
-      id: 112,
-      tag: '#BAN-112',
-      name: 'Ganga',
-      breed: 'Banni',
-      parity: 4,
-      dim: 90,
-      yieldDaily: 15.8,
-      yieldAm: 8.2,
-      yieldPm: 7.6,
-      fat: 8.1,
-      snf: 9.4,
-      status: 'Milking',
-      statusType: 'success',
-      stall: 'Bay A-02',
-      dob: '22 Jan 2020',
-      purchaseDate: '18 Feb 2022',
-      purchaseCost: 135000,
-      lifetimeYield: 4120,
-      lifetimeRevenue: 346080,
-      sire: 'Kutch-Royal B-1',
-      dam: 'Tag #BAN-005 (4,500 L)',
-      lastCalving: '29 Jul 2026',
-      healthNotes: 'High fat line. Teat condition optimal.'
-    },
-    {
-      id: 45,
-      tag: '#JAF-045',
-      name: 'Radha',
-      breed: 'Jaffarabadi',
-      parity: 5,
-      dim: 0,
-      yieldDaily: 0.0,
-      yieldAm: 0.0,
-      yieldPm: 0.0,
-      fat: 0.0,
-      snf: 0.0,
-      status: 'Pregnant & Dry',
-      statusType: 'info',
-      stall: 'Bay C-01',
-      dob: '10 Nov 2019',
-      purchaseDate: '12 Dec 2021',
-      purchaseCost: 125000,
-      lifetimeYield: 4890,
-      lifetimeRevenue: 410760,
-      sire: 'Gir-Bahubali J-9',
-      dam: 'Tag #JAF-001 (4,800 L)',
-      lastCalving: '15 Dec 2025',
-      healthNotes: 'Dry resting period. Pregnancy confirmed: Calving due 20 Nov 2026. High calcium diet active.'
-    },
-    {
-      id: 89,
-      tag: '#MUR-089',
-      name: 'Champa',
-      breed: 'Murrah',
-      parity: 2,
-      dim: 110,
-      yieldDaily: 14.2,
-      yieldAm: 7.4,
-      yieldPm: 6.8,
-      fat: 7.9,
-      snf: 8.9,
-      status: 'Milking',
-      statusType: 'success',
-      stall: 'Bay A-06',
-      dob: '05 Jul 2022',
-      purchaseDate: '14 Sep 2024',
-      purchaseCost: 115000,
-      lifetimeYield: 1980,
-      lifetimeRevenue: 166320,
-      sire: 'Buland-A1 (NDDB Elite)',
-      dam: 'Tag #MUR-034 (3,900 L)',
-      lastCalving: '09 Jul 2026',
-      healthNotes: 'Stable mid-lactation yield.'
-    },
-    {
-      id: 33,
-      tag: '#SUR-033',
-      name: 'Laxmi',
-      breed: 'Surti',
-      parity: 1,
-      dim: 40,
-      yieldDaily: 11.5,
-      yieldAm: 6.0,
-      yieldPm: 5.5,
-      fat: 7.4,
-      snf: 9.1,
-      status: 'Milking',
-      statusType: 'success',
-      stall: 'Bay B-05',
-      dob: '18 Aug 2023',
-      purchaseDate: '20 Jan 2025',
-      purchaseCost: 88000,
-      lifetimeYield: 460,
-      lifetimeRevenue: 38640,
-      sire: 'Surti-Gaurav S-2',
-      dam: 'Tag #SUR-003 (3,200 L)',
-      lastCalving: '17 Sep 2026',
-      healthNotes: 'First lactation heifer. Approaching peak yield window.'
+  const emptyAnimalForm = {
+    tag: '',
+    name: '',
+    breed: 'Murrah',
+    status: 'Milking',
+    parity: '1',
+    purchaseCost: '110000',
+    stall: 'Bay A-07',
+    sire: '',
+    lastCalving: '',
+    yieldDaily: '0',
+    fat: '7.5',
+    snf: '9.0',
+    healthNotes: ''
+  };
+  const [animalForm, setAnimalForm] = useState(emptyAnimalForm);
+
+  const [animals, setAnimals] = useState([]);
+
+  useEffect(() => {
+    api.getAnimals().then((data) => {
+      if (Array.isArray(data)) {
+        setAnimals(data);
+        if (data.length > 0) setSelectedAnimalId(data[0].id);
+      }
+    }).catch((err) => {
+      setApiError(err.message || 'Failed to load animals from server');
+    });
+  }, []);
+
+  const resolveStatusType = (status) => {
+    if (status === 'Under Treatment') return 'alert';
+    if (status === 'Dry' || status === 'Pregnant & Dry') return 'info';
+    return 'success';
+  };
+
+  const openRegisterModal = () => {
+    setEditingAnimalId(null);
+    setAnimalForm(emptyAnimalForm);
+    setApiError('');
+    setShowRegisterModal(true);
+  };
+
+  const openEditAnimalModal = (animal) => {
+    setEditingAnimalId(animal.id);
+    setAnimalForm({
+      tag: animal.tag || '',
+      name: animal.name || '',
+      breed: animal.breed || 'Murrah',
+      status: animal.status || 'Milking',
+      parity: String(animal.parity ?? 1),
+      purchaseCost: String(animal.purchaseCost ?? 0),
+      stall: animal.stall || 'Bay A-01',
+      sire: animal.sire || '',
+      lastCalving: animal.lastCalving || '',
+      yieldDaily: String(animal.yieldDaily ?? 0),
+      fat: String(animal.fat ?? 0),
+      snf: String(animal.snf ?? 0),
+      healthNotes: animal.healthNotes || ''
+    });
+    setApiError('');
+    setShowRegisterModal(true);
+  };
+
+  const handleSaveAnimal = async (e) => {
+    e.preventDefault();
+    if (!animalForm.tag.trim()) return;
+    setIsSaving(true);
+    setApiError('');
+
+    const yieldVal = parseFloat(animalForm.yieldDaily) || 0;
+    const payload = {
+      tag: animalForm.tag.trim(),
+      name: animalForm.name.trim() || animalForm.tag.trim(),
+      breed: animalForm.breed,
+      status: animalForm.status,
+      statusType: resolveStatusType(animalForm.status),
+      parity: parseInt(animalForm.parity, 10) || 1,
+      purchaseCost: parseFloat(animalForm.purchaseCost) || 0,
+      stall: animalForm.stall.trim() || 'Bay A-01',
+      sire: animalForm.sire.trim(),
+      lastCalving: animalForm.lastCalving,
+      yieldDaily: yieldVal,
+      yieldAm: parseFloat((yieldVal * 0.55).toFixed(1)),
+      yieldPm: parseFloat((yieldVal * 0.45).toFixed(1)),
+      fat: parseFloat(animalForm.fat) || 0,
+      snf: parseFloat(animalForm.snf) || 0,
+      healthNotes: animalForm.healthNotes.trim() || 'Healthy herd profile registered.'
+    };
+
+    try {
+      if (editingAnimalId !== null) {
+        const updated = await api.updateAnimal(editingAnimalId, payload);
+        setAnimals((prev) => prev.map((a) => (a.id === editingAnimalId ? updated : a)));
+      } else {
+        const created = await api.createAnimal(payload);
+        setAnimals((prev) => [...prev, created]);
+        setSelectedAnimalId(created.id);
+      }
+      setShowRegisterModal(false);
+    } catch (err) {
+      setApiError(err.message || 'Failed to save buffalo record');
+    } finally {
+      setIsSaving(false);
     }
-  ]);
+  };
+
+  const openHealthModal = (animal) => {
+    setHealthNoteInput(animal.healthNotes || '');
+    setHealthStatusInput(animal.status || 'Milking');
+    setApiError('');
+    setShowHealthModal(true);
+  };
+
+  const handleSaveHealthEvent = async (e) => {
+    e.preventDefault();
+    if (!selectedAnimal) return;
+    setIsSaving(true);
+    setApiError('');
+    try {
+      const updated = await api.updateAnimal(selectedAnimal.id, {
+        status: healthStatusInput,
+        statusType: resolveStatusType(healthStatusInput),
+        healthNotes: healthNoteInput.trim()
+      });
+      setAnimals((prev) => prev.map((a) => (a.id === selectedAnimal.id ? updated : a)));
+      setShowHealthModal(false);
+    } catch (err) {
+      setApiError(err.message || 'Failed to update health record');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   // Status Filter Counts
   const statusCounts = {
@@ -210,6 +197,12 @@ export default function HerdMasterView() {
 
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
+      {apiError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold px-4 py-2.5 rounded-2xl flex items-center justify-between">
+          <span>⚠️ {apiError}</span>
+          <button onClick={() => setApiError('')} className="text-rose-500 hover:text-rose-800"><X className="w-4 h-4" /></button>
+        </div>
+      )}
       
       {/* ========================================================================= */}
       {/* TOP HEADER CONTROLS */}
@@ -219,7 +212,7 @@ export default function HerdMasterView() {
           <h2 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
             <span>Buffalo Management</span>
             <span className="bg-[#181A1E] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">
-              64 Animals
+              {animals.length} Animals
             </span>
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">Per-head biometric identification, parity, Days in Milk (DIM), lactation curve & pedigree records</p>
@@ -258,7 +251,7 @@ export default function HerdMasterView() {
 
           {/* Register Buffalo Button */}
           <button
-            onClick={() => setShowRegisterModal(true)}
+            onClick={openRegisterModal}
             className="bg-[#FF5722] hover:bg-[#E65100] text-white text-xs font-bold px-4 py-2 rounded-full shadow-sm flex items-center gap-1.5 transition-colors"
           >
             <Plus className="w-4 h-4" /> Register Buffalo
@@ -273,8 +266,8 @@ export default function HerdMasterView() {
         {[
           { id: 'All', label: 'All Herd', count: animals.length },
           { id: 'Milking', label: 'In Milk', count: statusCounts.Milking },
-          { id: 'Dry', label: 'Dry Period', count: 14 },
-          { id: 'Pregnant & Dry', label: 'Pregnant & Dry', count: 2 },
+          { id: 'Dry', label: 'Dry Period', count: statusCounts.Dry },
+          { id: 'Pregnant & Dry', label: 'Pregnant & Dry', count: statusCounts['Pregnant & Dry'] },
           { id: 'Under Treatment', label: 'Under Treatment', count: statusCounts['Under Treatment'] },
         ].map((pill) => {
           const isActive = selectedStatus === pill.id;
@@ -434,7 +427,13 @@ export default function HerdMasterView() {
 
         {/* RIGHT COLUMN: SELECTED BUFFALO DOSSIER DEEP-DIVE (4 Cols) */}
         <div className="lg:col-span-4 bg-white rounded-[24px] p-5 shadow-sm border border-slate-200/70 space-y-4">
-          
+          {!selectedAnimal ? (
+            <div className="py-12 text-center text-slate-400 text-xs space-y-2">
+              <p className="font-bold text-slate-600 text-sm">No Animals Registered</p>
+              <p>Click &ldquo;Register Animal&rdquo; to add your first buffalo or cow.</p>
+            </div>
+          ) : (
+            <>
           {/* Header Profile Badge */}
           <div className="flex items-start justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-3">
@@ -557,24 +556,32 @@ export default function HerdMasterView() {
 
           {/* Action Footer */}
           <div className="pt-2 flex gap-2">
-            <button className="flex-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold text-xs py-2 rounded-xl transition-colors shadow-sm">
+            <button
+              onClick={() => openEditAnimalModal(selectedAnimal)}
+              className="flex-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold text-xs py-2 rounded-xl transition-colors shadow-sm"
+            >
               Edit Profile
             </button>
-            <button className="flex-1 bg-[#181A1E] hover:bg-slate-800 text-white font-semibold text-xs py-2 rounded-xl transition-colors shadow-sm">
+            <button
+              onClick={() => openHealthModal(selectedAnimal)}
+              className="flex-1 bg-[#181A1E] hover:bg-slate-800 text-white font-semibold text-xs py-2 rounded-xl transition-colors shadow-sm"
+            >
               Log Health Event
             </button>
           </div>
+            </>
+          )}
 
         </div>
 
       </div>
 
       {/* ========================================================================= */}
-      {/* MODAL: REGISTER NEW BUFFALO */}
+      {/* MODAL: REGISTER / EDIT BUFFALO */}
       {/* ========================================================================= */}
       {showRegisterModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
             <button 
               onClick={() => setShowRegisterModal(false)}
               className="absolute right-5 top-5 p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
@@ -587,44 +594,66 @@ export default function HerdMasterView() {
                 <Plus className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Register New Buffalo</h3>
-                <p className="text-xs text-slate-500">Animal Master Profile (Module 1)</p>
+                <h3 className="text-lg font-bold text-slate-900">
+                  {editingAnimalId !== null ? 'Edit Buffalo Profile' : 'Register New Buffalo'}
+                </h3>
+                <p className="text-xs text-slate-500">Animal Master Profile (Saved to Database)</p>
               </div>
             </div>
 
-            <form onSubmit={(e) => { e.preventDefault(); setShowRegisterModal(false); }} className="space-y-4 text-xs">
+            <form onSubmit={handleSaveAnimal} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Tag Number (RFID/Ear)</label>
-                  <input type="text" placeholder="#MUR-120" required className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-slate-900" />
+                  <label className="font-semibold text-slate-700 block mb-1">Tag Number (RFID/Ear) *</label>
+                  <input
+                    type="text"
+                    placeholder="#MUR-120"
+                    required
+                    value={animalForm.tag}
+                    onChange={(e) => setAnimalForm({ ...animalForm, tag: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-slate-900"
+                  />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Nickname / Name</label>
-                  <input type="text" placeholder="e.g. Kaveri" className="w-full border border-slate-300 rounded-xl p-2.5 text-slate-900" />
+                  <label className="font-semibold text-slate-700 block mb-1">Nickname / Name *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Kaveri"
+                    required
+                    value={animalForm.name}
+                    onChange={(e) => setAnimalForm({ ...animalForm, name: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-slate-900"
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Breed Classification</label>
-                  <select className="w-full border border-slate-300 rounded-xl p-2.5 bg-white text-slate-800 font-medium">
-                    <option>Murrah</option>
-                    <option>Mehsani</option>
-                    <option>Banni</option>
-                    <option>Jaffarabadi</option>
-                    <option>Surti</option>
-                    <option>Nili-Ravi</option>
+                  <select
+                    value={animalForm.breed}
+                    onChange={(e) => setAnimalForm({ ...animalForm, breed: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 bg-white text-slate-800 font-medium"
+                  >
+                    <option value="Murrah">Murrah</option>
+                    <option value="Mehsani">Mehsani</option>
+                    <option value="Banni">Banni</option>
+                    <option value="Jaffarabadi">Jaffarabadi</option>
+                    <option value="Surti">Surti</option>
+                    <option value="Nili-Ravi">Nili-Ravi</option>
                   </select>
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Current Status</label>
-                  <select className="w-full border border-slate-300 rounded-xl p-2.5 bg-white text-slate-800 font-medium">
-                    <option>Milking</option>
-                    <option>Dry</option>
-                    <option>Pregnant & Milking</option>
-                    <option>Pregnant & Dry</option>
-                    <option>Heifer</option>
-                    <option>Sick / Under Treatment</option>
+                  <select
+                    value={animalForm.status}
+                    onChange={(e) => setAnimalForm({ ...animalForm, status: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 bg-white text-slate-800 font-medium"
+                  >
+                    <option value="Milking">Milking</option>
+                    <option value="Dry">Dry</option>
+                    <option value="Pregnant & Dry">Pregnant & Dry</option>
+                    <option value="Under Treatment">Under Treatment</option>
                   </select>
                 </div>
               </div>
@@ -632,34 +661,152 @@ export default function HerdMasterView() {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Parity (Calvings)</label>
-                  <input type="number" defaultValue="1" min="1" max="10" className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-slate-900" />
+                  <input
+                    type="number"
+                    min="1"
+                    max="15"
+                    value={animalForm.parity}
+                    onChange={(e) => setAnimalForm({ ...animalForm, parity: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-slate-900"
+                  />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Purchase Cost (₹)</label>
-                  <input type="number" defaultValue="110000" className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-slate-900" />
+                  <input
+                    type="number"
+                    value={animalForm.purchaseCost}
+                    onChange={(e) => setAnimalForm({ ...animalForm, purchaseCost: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-slate-900"
+                  />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Stall / Bay #</label>
-                  <input type="text" defaultValue="Bay A-07" className="w-full border border-slate-300 rounded-xl p-2.5 text-slate-900" />
+                  <input
+                    type="text"
+                    value={animalForm.stall}
+                    onChange={(e) => setAnimalForm({ ...animalForm, stall: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Daily Yield (L)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={animalForm.yieldDaily}
+                    onChange={(e) => setAnimalForm({ ...animalForm, yieldDaily: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Fat %</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={animalForm.fat}
+                    onChange={(e) => setAnimalForm({ ...animalForm, fat: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">SNF %</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={animalForm.snf}
+                    onChange={(e) => setAnimalForm({ ...animalForm, snf: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-slate-900"
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Sire (Father ID)</label>
-                  <input type="text" placeholder="e.g. Buland-A1" className="w-full border border-slate-300 rounded-xl p-2.5 text-slate-900" />
+                  <input
+                    type="text"
+                    placeholder="e.g. Buland-A1"
+                    value={animalForm.sire}
+                    onChange={(e) => setAnimalForm({ ...animalForm, sire: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-slate-900"
+                  />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Last Calving Date</label>
-                  <input type="date" className="w-full border border-slate-300 rounded-xl p-2.5 text-slate-800" />
+                  <input
+                    type="text"
+                    placeholder="e.g. 26 Aug 2026"
+                    value={animalForm.lastCalving}
+                    onChange={(e) => setAnimalForm({ ...animalForm, lastCalving: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2.5 text-slate-800"
+                  />
                 </div>
               </div>
 
               <div className="pt-2">
-                <button type="submit" className="w-full bg-[#181A1E] hover:bg-slate-800 text-white font-bold py-3 rounded-xl transition-colors shadow-sm">
-                  Register Animal to Master Herd
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="w-full bg-[#181A1E] hover:bg-slate-800 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition-colors shadow-sm"
+                >
+                  {isSaving ? 'Saving...' : (editingAnimalId !== null ? 'Save Profile Changes' : 'Register Animal to Master Herd')}
                 </button>
               </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: LOG HEALTH EVENT */}
+      {/* ========================================================================= */}
+      {showHealthModal && selectedAnimal && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 relative">
+            <button
+              onClick={() => setShowHealthModal(false)}
+              className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-700 rounded-full"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <h3 className="text-base font-bold text-slate-900 mb-1">Log Health Event — {selectedAnimal.tag}</h3>
+            <p className="text-xs text-slate-500 mb-4">{selectedAnimal.name} ({selectedAnimal.breed})</p>
+
+            <form onSubmit={handleSaveHealthEvent} className="space-y-3 text-xs">
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Animal Status</label>
+                <select
+                  value={healthStatusInput}
+                  onChange={(e) => setHealthStatusInput(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl p-2.5 bg-white font-medium"
+                >
+                  <option value="Milking">Milking</option>
+                  <option value="Dry">Dry</option>
+                  <option value="Pregnant & Dry">Pregnant & Dry</option>
+                  <option value="Under Treatment">Under Treatment</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Veterinary &amp; Treatment Notes</label>
+                <textarea
+                  rows="3"
+                  value={healthNoteInput}
+                  onChange={(e) => setHealthNoteInput(e.target.value)}
+                  placeholder="Enter vaccination, mastitis strip test, or treatment details..."
+                  className="w-full border border-slate-300 rounded-xl p-2.5 text-slate-800"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="w-full bg-[#181A1E] hover:bg-slate-800 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl"
+              >
+                {isSaving ? 'Saving...' : 'Save Health Record'}
+              </button>
             </form>
           </div>
         </div>

@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { api } from '../api/client.js';
 import { 
   Calendar, 
   Download, 
@@ -31,6 +32,8 @@ export default function DailyMilkSheetView() {
   const [activeChartTab, setActiveChartTab] = useState('milk'); // 'milk' | 'revenue' | 'fat'
   const [hoveredDay, setHoveredDay] = useState(null);
   const [hoveredAnnualMonth, setHoveredAnnualMonth] = useState(null);
+  const [apiError, setApiError] = useState('');
+  const [allYearLogs, setAllYearLogs] = useState({ buffalo: [], cow: [] });
 
   // Animal Categories Configuration
   const animalCategories = [
@@ -39,55 +42,65 @@ export default function DailyMilkSheetView() {
     { id: 'combined', name: 'Combined Total', label: 'All Farm (Combined)', emoji: '🥛', count: '92 Head', defaultRate: 74.0, defaultFat: 6.4, color: 'emerald' },
   ];
 
-  // Seed Initial Realistic Data for Buffalo (High Fat, 64 Head)
+  // Blank 31-day template for Buffalo (no dummy data)
   const initialBuffaloData = useMemo(() => {
+    const [yr, mo] = selectedMonth.split('-').map(Number);
+    const daysInMonth = new Date(yr, mo, 0).getDate() || 31;
     const list = [];
-    const baseRates = [84, 84, 85, 84, 84, 83, 84, 85, 84, 84, 84, 85, 83, 84, 84, 85, 84, 84, 83, 85, 84, 84, 85, 84, 84, 85, 84];
-    for (let day = 1; day <= 31; day++) {
+    for (let day = 1; day <= daysInMonth; day++) {
       const dayStr = day < 10 ? `0${day}` : `${day}`;
-      const dateStr = `2026-10-${dayStr}`;
-      if (day <= 27) {
-        const pseudoRand = (day * 13) % 10;
-        const morningMilk = parseFloat((140 + (pseudoRand * 1.5) - 5).toFixed(1));
-        const eveningMilk = parseFloat((125 + ((pseudoRand * 7) % 10) * 1.2 - 4).toFixed(1));
-        const morningFat = parseFloat((7.6 + ((pseudoRand * 3) % 7) * 0.1).toFixed(1));
-        const eveningFat = parseFloat((7.4 + ((pseudoRand * 5) % 6) * 0.1).toFixed(1));
-        const ratePerLiter = baseRates[day - 1] || 84.0;
-        list.push({ srNo: day, date: dateStr, dayNumber: day, morningMilk, morningFat, eveningMilk, eveningFat, ratePerLiter, isPending: false });
-      } else {
-        list.push({ srNo: day, date: dateStr, dayNumber: day, morningMilk: null, morningFat: null, eveningMilk: null, eveningFat: null, ratePerLiter: 84.0, isPending: true });
-      }
+      list.push({ srNo: day, date: `${selectedMonth}-${dayStr}`, dayNumber: day, morningMilk: null, morningFat: null, eveningMilk: null, eveningFat: null, ratePerLiter: 84.0, isPending: true });
     }
     return list;
-  }, []);
+  }, [selectedMonth]);
 
-  // Seed Initial Realistic Data for Cow (High Volume, Moderate Fat, 28 Head)
+  // Blank 31-day template for Cow (no dummy data)
   const initialCowData = useMemo(() => {
+    const [yr, mo] = selectedMonth.split('-').map(Number);
+    const daysInMonth = new Date(yr, mo, 0).getDate() || 31;
     const list = [];
-    const baseRates = [60, 60, 61, 60, 60, 59, 60, 61, 60, 60, 60, 61, 59, 60, 60, 61, 60, 60, 59, 61, 60, 60, 61, 60, 60, 61, 60];
-    for (let day = 1; day <= 31; day++) {
+    for (let day = 1; day <= daysInMonth; day++) {
       const dayStr = day < 10 ? `0${day}` : `${day}`;
-      const dateStr = `2026-10-${dayStr}`;
-      if (day <= 27) {
-        const pseudoRand = (day * 17) % 10;
-        const morningMilk = parseFloat((108 + (pseudoRand * 1.3) - 4).toFixed(1));
-        const eveningMilk = parseFloat((96 + ((pseudoRand * 5) % 8) * 1.1 - 3).toFixed(1));
-        const morningFat = parseFloat((4.4 + ((pseudoRand * 3) % 5) * 0.1).toFixed(1));
-        const eveningFat = parseFloat((4.2 + ((pseudoRand * 4) % 5) * 0.1).toFixed(1));
-        const ratePerLiter = baseRates[day - 1] || 60.0;
-        list.push({ srNo: day, date: dateStr, dayNumber: day, morningMilk, morningFat, eveningMilk, eveningFat, ratePerLiter, isPending: false });
-      } else {
-        list.push({ srNo: day, date: dateStr, dayNumber: day, morningMilk: null, morningFat: null, eveningMilk: null, eveningFat: null, ratePerLiter: 60.0, isPending: true });
-      }
+      list.push({ srNo: day, date: `${selectedMonth}-${dayStr}`, dayNumber: day, morningMilk: null, morningFat: null, eveningMilk: null, eveningFat: null, ratePerLiter: 60.0, isPending: true });
     }
     return list;
-  }, []);
+  }, [selectedMonth]);
 
   // Multi-animal state store
   const [animalStores, setAnimalStores] = useState({
     buffalo: initialBuffaloData,
     cow: initialCowData,
   });
+
+  useEffect(() => {
+    const mergeLogs = (template, savedLogs) => {
+      if (!Array.isArray(savedLogs) || savedLogs.length === 0) return template;
+      const byDate = new Map(savedLogs.map((l) => [l.date, l]));
+      return template.map((row) => byDate.get(row.date) || row);
+    };
+
+    setApiError('');
+    Promise.all([api.getMilkLogs(selectedMonth), api.getMilkLogs()])
+      .then(([monthData, allData]) => {
+        setAnimalStores({
+          buffalo: mergeLogs(initialBuffaloData, monthData?.buffalo),
+          cow: mergeLogs(initialCowData, monthData?.cow),
+        });
+        if (allData) {
+          setAllYearLogs({
+            buffalo: Array.isArray(allData.buffalo) ? allData.buffalo : [],
+            cow: Array.isArray(allData.cow) ? allData.cow : [],
+          });
+        }
+      })
+      .catch((err) => {
+        setApiError(err.message || 'Failed to load milk logs from server');
+        setAnimalStores({
+          buffalo: initialBuffaloData,
+          cow: initialCowData,
+        });
+      });
+  }, [selectedMonth, initialBuffaloData, initialCowData]);
 
   // Modal Form State
   const [formData, setFormData] = useState({
@@ -309,20 +322,67 @@ export default function DailyMilkSheetView() {
   // 12-MONTH REPORTING DATA ENGINE (MONTH-WISE FOR EVERY MONTH OF 2026)
   // =========================================================================
   const annualMonthlyReport = useMemo(() => {
-    const months = [
-      { id: '2026-01', name: 'January', days: 31, bTotal: 8120, bFat: 7.9, bRate: 84.0, cTotal: 5890, cFat: 4.4, cRate: 60.0, status: 'Settled', momGrowth: '+2.8%' },
-      { id: '2026-02', name: 'February', days: 28, bTotal: 7650, bFat: 7.8, bRate: 84.0, cTotal: 5420, cFat: 4.3, cRate: 60.0, status: 'Settled', momGrowth: '-1.4%' },
-      { id: '2026-03', name: 'March', days: 31, bTotal: 8920, bFat: 7.7, bRate: 83.5, cTotal: 6100, cFat: 4.4, cRate: 59.5, status: 'Settled', momGrowth: '+12.5%' },
-      { id: '2026-04', name: 'April', days: 30, bTotal: 8450, bFat: 7.6, bRate: 84.0, cTotal: 5950, cFat: 4.3, cRate: 60.0, status: 'Settled', momGrowth: '-2.1%' },
-      { id: '2026-05', name: 'May', days: 31, bTotal: 7890, bFat: 7.5, bRate: 85.0, cTotal: 5300, cFat: 4.2, cRate: 61.0, status: 'Settled', momGrowth: '-4.8%' },
-      { id: '2026-06', name: 'June', days: 30, bTotal: 7420, bFat: 7.5, bRate: 86.0, cTotal: 5120, cFat: 4.2, cRate: 62.0, status: 'Settled', momGrowth: '-3.2%' },
-      { id: '2026-07', name: 'July', days: 31, bTotal: 8050, bFat: 7.7, bRate: 85.0, cTotal: 5600, cFat: 4.3, cRate: 61.0, status: 'Settled', momGrowth: '+6.5%' },
-      { id: '2026-08', name: 'August', days: 31, bTotal: 8600, bFat: 7.8, bRate: 84.0, cTotal: 5980, cFat: 4.4, cRate: 60.0, status: 'Settled', momGrowth: '+5.4%' },
-      { id: '2026-09', name: 'September', days: 30, bTotal: 8380, bFat: 7.9, bRate: 84.0, cTotal: 5820, cFat: 4.4, cRate: 60.0, status: 'Settled', momGrowth: '-1.2%' },
-      { id: '2026-10', name: 'October', days: 31, bTotal: monthlyTotals.grandTotalMilk, bFat: parseFloat(monthlyTotals.avgMorningFat), bRate: parseFloat(monthlyTotals.avgRate), cTotal: 5210, cFat: 4.3, cRate: 60.2, status: 'In Progress', momGrowth: '+3.1%' },
-      { id: '2026-11', name: 'November', days: 30, bTotal: 7850, bFat: 7.9, bRate: 84.5, cTotal: 5500, cFat: 4.4, cRate: 60.5, status: 'Projected', momGrowth: '+2.0%' },
-      { id: '2026-12', name: 'December', days: 31, bTotal: 8200, bFat: 8.0, bRate: 85.0, cTotal: 5750, cFat: 4.5, cRate: 61.0, status: 'Projected', momGrowth: '+3.5%' },
+    const monthNames = [
+      { id: '2026-01', name: 'January', days: 31 },
+      { id: '2026-02', name: 'February', days: 28 },
+      { id: '2026-03', name: 'March', days: 31 },
+      { id: '2026-04', name: 'April', days: 30 },
+      { id: '2026-05', name: 'May', days: 31 },
+      { id: '2026-06', name: 'June', days: 30 },
+      { id: '2026-07', name: 'July', days: 31 },
+      { id: '2026-08', name: 'August', days: 31 },
+      { id: '2026-09', name: 'September', days: 30 },
+      { id: '2026-10', name: 'October', days: 31 },
+      { id: '2026-11', name: 'November', days: 30 },
+      { id: '2026-12', name: 'December', days: 31 },
     ];
+    const months = monthNames.map((m) => {
+      if (m.id === selectedMonth) {
+        const bList = animalStores.buffalo || [];
+        const cList = animalStores.cow || [];
+        const bActive = bList.filter((r) => (parseFloat(r.morningMilk) || 0) + (parseFloat(r.eveningMilk) || 0) > 0);
+        const cActive = cList.filter((r) => (parseFloat(r.morningMilk) || 0) + (parseFloat(r.eveningMilk) || 0) > 0);
+        const bTotal = parseFloat(buffaloTotals.totalMilk.toFixed(1));
+        const cTotal = parseFloat(cowTotals.totalMilk.toFixed(1));
+        return {
+          ...m,
+          bTotal,
+          bFat: bActive.length ? parseFloat(buffaloTotals.avgFat) : 0,
+          bRate: bActive.length ? parseFloat(buffaloTotals.avgRate) : 0,
+          cTotal,
+          cFat: cActive.length ? parseFloat(cowTotals.avgFat) : 0,
+          cRate: cActive.length ? parseFloat(cowTotals.avgRate) : 0,
+          status: bTotal + cTotal > 0 ? 'In Progress' : 'No Data',
+          momGrowth: '0.0%',
+        };
+      }
+
+      const bMonth = (allYearLogs.buffalo || []).filter((l) => l.month === m.id && !l.isPending);
+      const cMonth = (allYearLogs.cow || []).filter((l) => l.month === m.id && !l.isPending);
+      const calcStats = (logs, fallbackRate) => {
+        const total = logs.reduce((s, r) => s + (parseFloat(r.morningMilk) || 0) + (parseFloat(r.eveningMilk) || 0), 0);
+        const fat = logs.length
+          ? logs.reduce((s, r) => s + (((parseFloat(r.morningFat) || 0) + (parseFloat(r.eveningFat) || 0)) / 2), 0) / logs.length
+          : 0;
+        const rate = logs.length
+          ? logs.reduce((s, r) => s + (parseFloat(r.ratePerLiter) || fallbackRate), 0) / logs.length
+          : 0;
+        return { total: parseFloat(total.toFixed(1)), fat: parseFloat(fat.toFixed(1)), rate: parseFloat(rate.toFixed(1)) };
+      };
+      const bStats = calcStats(bMonth, 84.0);
+      const cStats = calcStats(cMonth, 60.0);
+      return {
+        ...m,
+        bTotal: bStats.total,
+        bFat: bStats.fat,
+        bRate: bStats.rate,
+        cTotal: cStats.total,
+        cFat: cStats.fat,
+        cRate: cStats.rate,
+        status: bStats.total + cStats.total > 0 ? 'Recorded' : 'No Data',
+        momGrowth: '0.0%',
+      };
+    });
 
     return months.map((m) => {
       let totalLiters = 0;
@@ -418,8 +478,9 @@ export default function DailyMilkSheetView() {
   };
 
   // Save Modal Form
-  const handleSaveForm = (e) => {
+  const handleSaveForm = async (e) => {
     e.preventDefault();
+    setApiError('');
     const targetAnimal = formData.animal;
     const mMilk = parseFloat(formData.morningMilk) || 0;
     const mFat = parseFloat(formData.morningFat) || 0;
@@ -427,58 +488,69 @@ export default function DailyMilkSheetView() {
     const eFat = parseFloat(formData.eveningFat) || 0;
     const rate = parseFloat(formData.ratePerLiter) || (targetAnimal === 'cow' ? 60.0 : 84.0);
 
-    setAnimalStores(prev => {
-      const currentList = prev[targetAnimal] || [];
-      const updatedList = currentList.map(r => {
-        if (r.date === formData.date) {
-          return {
-            ...r,
-            morningMilk: mMilk,
-            morningFat: mFat,
-            eveningMilk: eMilk,
-            eveningFat: eFat,
-            ratePerLiter: rate,
-            isPending: mMilk === 0 && eMilk === 0
-          };
-        }
-        return r;
+    try {
+      const saved = await api.upsertMilkLog({
+        animalType: targetAnimal,
+        date: formData.date,
+        morningMilk: mMilk,
+        morningFat: mFat,
+        eveningMilk: eMilk,
+        eveningFat: eFat,
+        ratePerLiter: rate,
       });
 
-      return {
-        ...prev,
-        [targetAnimal]: updatedList
-      };
-    });
-
-    setShowAddModal(false);
+      const entryMonth = formData.date.slice(0, 7);
+      if (entryMonth !== selectedMonth) {
+        setSelectedMonth(entryMonth);
+      } else {
+        setAnimalStores(prev => {
+          const currentList = prev[targetAnimal] || [];
+          const updatedList = currentList.map(r => (r.date === formData.date ? saved : r));
+          return { ...prev, [targetAnimal]: updatedList };
+        });
+      }
+      setShowAddModal(false);
+    } catch (err) {
+      setApiError(err.message || 'Failed to save milk entry');
+    }
   };
 
   // Inline Quick Edit Cell
-  const handleInlineChange = (date, field, value) => {
+  const handleInlineChange = async (date, field, value) => {
     if (selectedAnimal === 'combined') {
       alert('To edit specific daily entries, please switch to Buffalo or Cow tab directly.');
       return;
     }
 
+    setApiError('');
     const num = value === '' ? null : parseFloat(value) || 0;
-    setAnimalStores(prev => {
-      const currentList = prev[selectedAnimal] || [];
-      const updatedList = currentList.map(r => {
-        if (r.date === date) {
-          const updated = { ...r, [field]: num };
-          if (updated.morningMilk > 0 || updated.eveningMilk > 0) {
-            updated.isPending = false;
-          }
-          return updated;
-        }
-        return r;
-      });
+    const currentList = animalStores[selectedAnimal] || [];
+    const targetRow = currentList.find((r) => r.date === date);
+    if (!targetRow) return;
 
-      return {
-        ...prev,
-        [selectedAnimal]: updatedList
-      };
-    });
+    const updatedRowPayload = { ...targetRow, [field]: num };
+    if ((updatedRowPayload.morningMilk || 0) > 0 || (updatedRowPayload.eveningMilk || 0) > 0) {
+      updatedRowPayload.isPending = false;
+    }
+
+    setAnimalStores(prev => ({
+      ...prev,
+      [selectedAnimal]: (prev[selectedAnimal] || []).map((r) => (r.date === date ? updatedRowPayload : r))
+    }));
+
+    try {
+      await api.upsertMilkLog({
+        animalType: selectedAnimal,
+        date,
+        morningMilk: updatedRowPayload.morningMilk,
+        morningFat: updatedRowPayload.morningFat,
+        eveningMilk: updatedRowPayload.eveningMilk,
+        eveningFat: updatedRowPayload.eveningFat,
+        ratePerLiter: updatedRowPayload.ratePerLiter,
+      });
+    } catch (err) {
+      setApiError(err.message || 'Failed to save inline milk edit');
+    }
   };
 
   // Download Monthly Sheet as CSV
@@ -615,6 +687,12 @@ export default function DailyMilkSheetView() {
 
   return (
     <div className="space-y-7 animate-in fade-in duration-300 pb-12">
+      {apiError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold px-4 py-2.5 rounded-2xl flex items-center justify-between">
+          <span>⚠️ {apiError}</span>
+          <button onClick={() => setApiError('')} className="text-rose-500 hover:text-rose-800"><X className="w-4 h-4" /></button>
+        </div>
+      )}
       
       {/* ========================================================================= */}
       {/* TOP HEADER CONTROLS (MINIMALIST BAR + ACTIONS) */}

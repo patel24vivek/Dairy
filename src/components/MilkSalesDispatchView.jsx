@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { api } from '../api/client.js';
 import XLSX from 'xlsx-js-style';
 import {
   IndianRupee,
@@ -37,6 +38,7 @@ export default function MilkSalesDispatchView() {
   const [viewDetailsSale, setViewDetailsSale] = useState(null); // Minimal detail view
   const [monthlySheetCustomer, setMonthlySheetCustomer] = useState(null); // Whole month date-wise sheet
   const [copiedSuccess, setCopiedSuccess] = useState(false);
+  const [apiError, setApiError] = useState('');
 
   // Available Months
   const availableMonths = [
@@ -48,62 +50,7 @@ export default function MilkSalesDispatchView() {
   // =========================================================================
   // 1. CUSTOMERS DIRECTORY (ID auto-generated, Name, Address, Mobile)
   // =========================================================================
-  const [customers, setCustomers] = useState([
-    {
-      id: 'CUST-001',
-      name: 'Kailash Sweets (કૈલાશ સ્વીટ્સ)',
-      type: 'Sweet Shop',
-      phone: '94280 44551',
-      address: 'Station Road, Opp. Tower Clock, Main Market',
-      defaultMilk: 'Buffalo (ભેંસનું દૂધ)',
-      defaultRate: 85.0
-    },
-    {
-      id: 'CUST-002',
-      name: 'Banas Chilling Plant (દૂધ સંઘ)',
-      type: 'Dairy Plant',
-      phone: '98250 11234',
-      address: 'GIDC Highway Chilling Center, Bayad Route',
-      defaultMilk: 'Buffalo (ભેંસનું દૂધ)',
-      defaultRate: 84.0
-    },
-    {
-      id: 'CUST-003',
-      name: 'Hotel Darshan (દર્શન હોટેલ)',
-      type: 'Hotel / Restaurant',
-      phone: '98795 22119',
-      address: 'National Highway 48, Near Toll Plaza',
-      defaultMilk: 'Buffalo (ભેંસનું દૂધ)',
-      defaultRate: 85.0
-    },
-    {
-      id: 'CUST-004',
-      name: 'Shrinathji Sweets (શ્રીનાથજી સ્વીટ્સ)',
-      type: 'Sweet Shop',
-      phone: '98242 88990',
-      address: 'Bazar Peth, Mandi Chowk',
-      defaultMilk: 'Buffalo (ભેંસનું દૂધ)',
-      defaultRate: 86.0
-    },
-    {
-      id: 'CUST-005',
-      name: 'Gokul Dham Society (સોસાયટી દૂધ બંધારણ)',
-      type: 'Retail Customers',
-      phone: '99245 33441',
-      address: 'Gokul Dham Residency, Main Gate, 42 Houses',
-      defaultMilk: 'Buffalo (ભેંસનું દૂધ)',
-      defaultRate: 88.0
-    },
-    {
-      id: 'CUST-006',
-      name: 'Ramesh Patel (રમેશભાઈ પટેલ)',
-      type: 'Retail Customer',
-      phone: '98980 55443',
-      address: 'Bungalow No. 12, Shanti Niketan Society',
-      defaultMilk: 'Cow (ગાયનું દૂધ)',
-      defaultRate: 65.0
-    }
-  ]);
+  const [customers, setCustomers] = useState([]);
 
   // Form State for Add Customer (Auto generates Customer ID)
   const nextCustomerId = useMemo(() => {
@@ -126,103 +73,11 @@ export default function MilkSalesDispatchView() {
   // =========================================================================
   // 2. SALES LEDGER WITH CUSTOMER ID LINKED
   // =========================================================================
-  const [salesList, setSalesList] = useState([
-    {
-      id: 'SALE-01',
-      customerId: 'CUST-001',
-      date: '2026-10-27',
-      month: '2026-10',
-      milkType: 'Buffalo (ભેંસ)',
-      litres: 120.0,
-      rate: 85.0,
-      totalAmount: 10200,
-      paidAmount: 5100, // Half paid first
-      balanceDue: 5100,
-      notes: 'Paid half cash on delivery, remaining due next Monday'
-    },
-    {
-      id: 'SALE-02',
-      customerId: 'CUST-002',
-      date: '2026-10-27',
-      month: '2026-10',
-      milkType: 'Buffalo (ભેંસ)',
-      litres: 240.0,
-      rate: 84.0,
-      totalAmount: 20160,
-      paidAmount: 20160, // Full paid
-      balanceDue: 0,
-      notes: 'Full payment received via Bank Transfer'
-    },
-    {
-      id: 'SALE-03',
-      customerId: 'CUST-003',
-      date: '2026-10-26',
-      month: '2026-10',
-      milkType: 'Buffalo (ભેંસ)',
-      litres: 50.0,
-      rate: 85.0,
-      totalAmount: 4250,
-      paidAmount: 2000, // Partial paid
-      balanceDue: 2250,
-      notes: 'GPay ₹2,000 paid, remaining ₹2,250 on month-end'
-    },
-    {
-      id: 'SALE-04',
-      customerId: 'CUST-002',
-      date: '2026-10-26',
-      month: '2026-10',
-      milkType: 'Cow (ગાય)',
-      litres: 180.0,
-      rate: 60.0,
-      totalAmount: 10800,
-      paidAmount: 10800,
-      balanceDue: 0,
-      notes: 'Morning cow milk bulk dispatch (RTGS received)'
-    },
-    {
-      id: 'SALE-05',
-      customerId: 'CUST-004',
-      date: '2026-10-25',
-      month: '2026-10',
-      milkType: 'Buffalo (ભેંસ)',
-      litres: 80.0,
-      rate: 86.0,
-      totalAmount: 6880,
-      paidAmount: 3440, // Half paid first
-      balanceDue: 3440,
-      notes: 'Half paid ₹3,440 first, half balance pending'
-    },
-    {
-      id: 'SALE-06',
-      customerId: 'CUST-005',
-      date: '2026-10-25',
-      month: '2026-10',
-      milkType: 'Buffalo (ભેંસ)',
-      litres: 85.0,
-      rate: 88.0,
-      totalAmount: 7480,
-      paidAmount: 7480,
-      balanceDue: 0,
-      notes: 'Cash collected by morning delivery boy'
-    },
-    {
-      id: 'SALE-07',
-      customerId: 'CUST-006',
-      date: '2026-10-24',
-      month: '2026-10',
-      milkType: 'Cow (ગાય)',
-      litres: 30.0,
-      rate: 65.0,
-      totalAmount: 1950,
-      paidAmount: 0, // Unpaid
-      balanceDue: 1950,
-      notes: 'Milk delivered, full payment due on 1st'
-    }
-  ]);
+  const [salesList, setSalesList] = useState([]);
 
   // Form State for Adding a Simple Sale
   const [newSale, setNewSale] = useState({
-    customerId: 'CUST-001',
+    customerId: '',
     date: '2026-10-27',
     milkType: 'Buffalo (ભેંસ)',
     litres: '',
@@ -230,6 +85,23 @@ export default function MilkSalesDispatchView() {
     paidAmount: '',
     notes: ''
   });
+
+  useEffect(() => {
+    setApiError('');
+    Promise.all([api.getCustomers(), api.getSales(selectedMonth)])
+      .then(([custData, salesData]) => {
+        if (Array.isArray(custData)) {
+          setCustomers(custData);
+          if (custData.length > 0) {
+            setNewSale((prev) => prev.customerId ? prev : { ...prev, customerId: custData[0].id, rate: custData[0].defaultRate });
+          }
+        }
+        if (Array.isArray(salesData)) setSalesList(salesData);
+      })
+      .catch((err) => {
+        setApiError(err.message || 'Failed to load sales & customer records');
+      });
+  }, [selectedMonth]);
 
   // Calculate live total & balance in Add Form
   const formTotal = useMemo(() => {
@@ -307,91 +179,34 @@ export default function MilkSalesDispatchView() {
     return { totalMilk, totalSales, totalPaid, totalBalance };
   }, [filteredSales]);
 
-  // Date-wise Monthly Breakdown for the Selected Customer Sheet (Multi-day data for any customer)
+  // Date-wise Monthly Breakdown for the Selected Customer Sheet (Real Saved Sales Only)
   const customerMonthlyBreakdown = useMemo(() => {
     if (!monthlySheetCustomer) return null;
 
     const cust = monthlySheetCustomer;
-    const rate = cust.defaultRate || 85.0;
-    const milk = cust.defaultMilk || 'Buffalo (ભેંસનું દૂધ)';
+    const customerSales = salesList
+      .filter((s) => s.customerId === cust.id && s.month === selectedMonth)
+      .sort((a, b) => a.date.localeCompare(b.date));
 
-    // Determine baseline daily quantity based on customer category
-    let baseL = 45.0;
-    if (cust.type === 'Dairy Plant') baseL = 220.0;
-    else if (cust.type === 'Sweet Shop') baseL = 50.0;
-    else if (cust.type === 'Hotel / Restaurant') baseL = 45.0;
-    else if (cust.name.includes('Gokul Dham') || cust.name.includes('Society')) baseL = 80.0;
-    else if (cust.type === 'Retail Customer') baseL = 3.0;
-
-    // Build 27 continuous days for the month (01 Oct to 27 Oct 2026)
-    const daysInPeriod = selectedMonth === '2026-10' ? 27 : 30;
-    const dateEntries = [];
-
-    // Check if user has recorded manual sales in salesList for this customer
-    const manualSales = salesList.filter(
-      (s) => s.customerId === cust.id && s.month === selectedMonth
-    );
-
-    for (let day = 1; day <= daysInPeriod; day++) {
-      const dayStr = day < 10 ? `0${day}` : `${day}`;
-      const dateStr = `${selectedMonth}-${dayStr}`;
-
-      // Check if a manual sale matches this date
-      const matchedManual = manualSales.find((s) => s.date === dateStr);
-
-      let dayLitres = 0;
-      let dayRate = rate;
-      let dayAmount = 0;
-      let dayPaid = 0;
-      let dayBalance = 0;
-      let dayNotes = '';
-
-      if (matchedManual) {
-        dayLitres = matchedManual.litres;
-        dayRate = matchedManual.rate;
-        dayAmount = matchedManual.totalAmount;
-        dayPaid = matchedManual.paidAmount;
-        dayBalance = matchedManual.balanceDue;
-        dayNotes = matchedManual.notes || '';
-      } else {
-        // Generate realistic daily delivery variation (+/- a few litres)
-        const pseudoVariance = ((day * 7 + 3) % 5) - 2;
-        dayLitres = parseFloat(Math.max(1, baseL + pseudoVariance * (baseL > 10 ? 1.5 : 0.2)).toFixed(1));
-        dayAmount = Math.round(dayLitres * dayRate);
-
-        // Realistic payment collection schedule:
-        // Day 1 to 15: Settled in full (first fortnightly bill paid)
-        // Day 16 to 22: Paid or partially settled
-        // Day 23 to 27: Current cycle due / half paid
-        if (day <= 15) {
-          dayPaid = dayAmount;
-          dayBalance = 0;
-          dayNotes = 'Settled in fortnightly cycle';
-        } else if (day <= 22) {
-          dayPaid = Math.round(dayAmount * 0.7); // 70% paid
-          dayBalance = dayAmount - dayPaid;
-          dayNotes = 'Partially settled';
-        } else {
-          // Recent days (half or pending)
-          dayPaid = Math.round(dayAmount * 0.4); // 40% paid or half
-          dayBalance = dayAmount - dayPaid;
-          dayNotes = 'Current week balance due';
-        }
-      }
-
-      dateEntries.push({
-        srNo: day,
-        date: dateStr,
-        dayLabel: `${dayStr} ${selectedMonth.slice(5) === '10' ? 'Oct' : selectedMonth.slice(5) === '09' ? 'Sep' : 'Aug'} 2026`,
-        milkType: milk,
-        litres: dayLitres,
-        rate: dayRate,
-        amount: dayAmount,
-        paid: dayPaid,
-        balance: dayBalance,
-        notes: dayNotes
-      });
-    }
+    const dateEntries = customerSales.map((s, idx) => {
+      const dt = new Date(`${s.date}T00:00:00`);
+      const dayLabel = Number.isNaN(dt.getTime())
+        ? s.date
+        : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      return {
+        srNo: idx + 1,
+        id: s.id,
+        date: s.date,
+        dayLabel,
+        milkType: s.milkType,
+        litres: Number(s.litres) || 0,
+        rate: Number(s.rate) || 0,
+        amount: Number(s.totalAmount) || 0,
+        paid: Number(s.paidAmount) || 0,
+        balance: Number(s.balanceDue) || 0,
+        notes: s.notes || ''
+      };
+    });
 
     const totalMilk = dateEntries.reduce((sum, e) => sum + e.litres, 0);
     const totalBill = dateEntries.reduce((sum, e) => sum + e.amount, 0);
@@ -414,9 +229,10 @@ export default function MilkSalesDispatchView() {
   // =========================================================================
 
   // Handle Save New Customer
-  const handleSaveCustomer = (e) => {
+  const handleSaveCustomer = async (e) => {
     e.preventDefault();
     if (!newCustomerForm.name.trim()) return;
+    setApiError('');
 
     const newCust = {
       id: nextCustomerId,
@@ -428,30 +244,36 @@ export default function MilkSalesDispatchView() {
       defaultRate: parseFloat(newCustomerForm.defaultRate) || 85.0
     };
 
-    setCustomers([...customers, newCust]);
-    setShowAddCustomerModal(false);
+    try {
+      const saved = await api.createCustomer(newCust);
+      setCustomers((prev) => [...prev, saved]);
+      setShowAddCustomerModal(false);
 
-    setNewSale((prev) => ({
-      ...prev,
-      customerId: newCust.id,
-      rate: newCust.defaultRate,
-      milkType: newCust.defaultMilk
-    }));
+      setNewSale((prev) => ({
+        ...prev,
+        customerId: saved.id,
+        rate: saved.defaultRate,
+        milkType: saved.defaultMilk
+      }));
 
-    setNewCustomerForm({
-      name: '',
-      type: 'Sweet Shop',
-      phone: '',
-      address: '',
-      defaultMilk: 'Buffalo (ભેંસનું દૂધ)',
-      defaultRate: '85.0'
-    });
+      setNewCustomerForm({
+        name: '',
+        type: 'Sweet Shop',
+        phone: '',
+        address: '',
+        defaultMilk: 'Buffalo (ભેંસનું દૂધ)',
+        defaultRate: '85.0'
+      });
+    } catch (err) {
+      setApiError(err.message || 'Failed to save customer');
+    }
   };
 
   // Submit New Sale
-  const handleSaveSale = (e) => {
+  const handleSaveSale = async (e) => {
     e.preventDefault();
     if (!newSale.customerId || !newSale.litres) return;
+    setApiError('');
 
     const litresNum = parseFloat(newSale.litres) || 0;
     const rateNum = parseFloat(newSale.rate) || 0;
@@ -475,17 +297,26 @@ export default function MilkSalesDispatchView() {
         (paid < total ? `Paid ₹${paid}, balance ₹${balance}` : 'Full payment received')
     };
 
-    setSalesList([record, ...salesList]);
-    setShowAddSaleModal(false);
-    setNewSale({
-      customerId: customers[0]?.id || 'CUST-001',
-      date: '2026-10-27',
-      milkType: 'Buffalo (ભેંસનું દૂધ)',
-      litres: '',
-      rate: 85.0,
-      paidAmount: '',
-      notes: ''
-    });
+    try {
+      const saved = await api.createSale(record);
+      if (saved.month !== selectedMonth) {
+        setSelectedMonth(saved.month);
+      } else {
+        setSalesList((prev) => [saved, ...prev]);
+      }
+      setShowAddSaleModal(false);
+      setNewSale({
+        customerId: customers[0]?.id || 'CUST-001',
+        date: `${saved.month}-27`,
+        milkType: 'Buffalo (ભેંસનું દૂધ)',
+        litres: '',
+        rate: 85.0,
+        paidAmount: '',
+        notes: ''
+      });
+    } catch (err) {
+      setApiError(err.message || 'Failed to save milk sale');
+    }
   };
 
   // Open Quick Pay Modal (for collecting second half / remaining balance)
@@ -495,42 +326,40 @@ export default function MilkSalesDispatchView() {
   };
 
   // Submit Additional / Remaining Payment
-  const handleAddPayment = (e) => {
+  const handleAddPayment = async (e) => {
     e.preventDefault();
     if (!paymentModalSale) return;
 
     const payingNow = parseFloat(paymentAmountInput) || 0;
     if (payingNow <= 0) return;
+    setApiError('');
 
-    setSalesList((prev) =>
-      prev.map((item) => {
-        if (item.id === paymentModalSale.id) {
-          const newPaid = item.paidAmount + payingNow;
-          const newBalance = Math.max(0, item.totalAmount - newPaid);
-          const updatedNote =
-            newBalance === 0
-              ? `${item.notes} | 2nd payment of ₹${payingNow} received (Full Paid)`
-              : `${item.notes} | Received ₹${payingNow} (Remaining ₹${newBalance})`;
+    const newPaid = paymentModalSale.paidAmount + payingNow;
+    const newBalance = Math.max(0, paymentModalSale.totalAmount - newPaid);
+    const updatedNotesForApi =
+      newBalance === 0
+        ? `${paymentModalSale.notes} | 2nd payment of ₹${payingNow} received (Full Paid)`
+        : `${paymentModalSale.notes} | Received ₹${payingNow} (Remaining ₹${newBalance})`;
 
-          return {
-            ...item,
-            paidAmount: newPaid,
-            balanceDue: newBalance,
-            notes: updatedNote
-          };
-        }
-        return item;
-      })
-    );
-
-    setPaymentModalSale(null);
-    setPaymentAmountInput('');
+    try {
+      const updated = await api.recordSalePayment(paymentModalSale.id, payingNow, updatedNotesForApi);
+      setSalesList((prev) => prev.map((item) => (item.id === paymentModalSale.id ? updated : item)));
+      setPaymentModalSale(null);
+      setPaymentAmountInput('');
+    } catch (err) {
+      setApiError(err.message || 'Failed to update payment');
+    }
   };
 
   // Delete Sale Entry
-  const handleDelete = (id) => {
-    if (window.confirm('Delete this milk sale record?')) {
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this milk sale record?')) return;
+    setApiError('');
+    try {
+      await api.deleteSale(id);
       setSalesList((prev) => prev.filter((s) => s.id !== id));
+    } catch (err) {
+      setApiError(err.message || 'Failed to delete milk sale record');
     }
   };
 
@@ -632,6 +461,12 @@ export default function MilkSalesDispatchView() {
 
   return (
     <div className="space-y-5">
+      {apiError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold px-4 py-2.5 rounded-2xl flex items-center justify-between">
+          <span>⚠️ {apiError}</span>
+          <button onClick={() => setApiError('')} className="text-rose-500 hover:text-rose-800"><X className="w-4 h-4" /></button>
+        </div>
+      )}
       {/* ========================================================================= */}
       {/* 1. TOP HEADER & ACTION CONTROLS (SPACIOUS & UNCONGESTED)                  */}
       {/* ========================================================================= */}
@@ -655,17 +490,12 @@ export default function MilkSalesDispatchView() {
           {/* Month Selector Pill */}
           <div className="flex items-center gap-2 bg-slate-50 border border-slate-200/90 px-3.5 py-2 rounded-2xl shadow-2xs self-start sm:self-auto">
             <Calendar className="w-3.5 h-3.5 text-slate-500" />
-            <select
+            <input
+              type="month"
               value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
+              onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
               className="bg-transparent text-slate-800 text-xs font-bold focus:outline-none cursor-pointer pr-1"
-            >
-              {availableMonths.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         </div>
 
@@ -1058,21 +888,29 @@ export default function MilkSalesDispatchView() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {customerMonthlyBreakdown.entries.map((entry) => (
-                      <tr key={entry.srNo} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-2.5 font-semibold text-slate-800 whitespace-nowrap">
-                          {entry.dayLabel || entry.date}
-                        </td>
-                        <td className="p-2.5 font-bold text-slate-900">{entry.milkType}</td>
-                        <td className="p-2.5 text-right font-black text-slate-900">{entry.litres.toFixed(1)} L</td>
-                        <td className="p-2.5 text-right text-slate-600">₹{entry.rate.toFixed(2)}</td>
-                        <td className="p-2.5 text-right font-black text-slate-900">₹{entry.amount.toLocaleString('en-IN')}</td>
-                        <td className="p-2.5 text-right font-bold text-emerald-700">₹{entry.paid.toLocaleString('en-IN')}</td>
-                        <td className="p-2.5 text-right font-black text-amber-800">
-                          {entry.balance > 0 ? `₹${entry.balance.toLocaleString('en-IN')}` : '₹0'}
+                    {customerMonthlyBreakdown.entries.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="p-6 text-center text-slate-400 font-semibold">
+                          No milk sales recorded for this customer in {customerMonthlyBreakdown.month}.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      customerMonthlyBreakdown.entries.map((entry) => (
+                        <tr key={entry.srNo} className="hover:bg-slate-50 transition-colors">
+                          <td className="p-2.5 font-semibold text-slate-800 whitespace-nowrap">
+                            {entry.dayLabel || entry.date}
+                          </td>
+                          <td className="p-2.5 font-bold text-slate-900">{entry.milkType}</td>
+                          <td className="p-2.5 text-right font-black text-slate-900">{entry.litres.toFixed(1)} L</td>
+                          <td className="p-2.5 text-right text-slate-600">₹{entry.rate.toFixed(2)}</td>
+                          <td className="p-2.5 text-right font-black text-slate-900">₹{entry.amount.toLocaleString('en-IN')}</td>
+                          <td className="p-2.5 text-right font-bold text-emerald-700">₹{entry.paid.toLocaleString('en-IN')}</td>
+                          <td className="p-2.5 text-right font-black text-amber-800">
+                            {entry.balance > 0 ? `₹${entry.balance.toLocaleString('en-IN')}` : '₹0'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

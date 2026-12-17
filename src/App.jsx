@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { api } from './api/client.js';
 import HerdMasterView from './components/HerdMasterView.jsx';
 import DailyMilkSheetView from './components/DailyMilkSheetView.jsx';
 import ExpenseManagementView from './components/ExpenseManagementView.jsx';
@@ -37,6 +38,8 @@ import {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('Dashboard');
+  const [dashboardMonth, setDashboardMonth] = useState('2026-10');
+  const [dashboardError, setDashboardError] = useState('');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [selectedDayIdx, setSelectedDayIdx] = useState(6); // Default to Oct 27 (Today)
   const [expandedBuffalo, setExpandedBuffalo] = useState(104);
@@ -48,6 +51,17 @@ export default function App() {
   const [showPricingModal, setShowPricingModal] = useState(false);
   const [showRestockModal, setShowRestockModal] = useState(false);
   const [showStripTestModal, setShowStripTestModal] = useState(false);
+  const [quickLogForm, setQuickLogForm] = useState({
+    animalType: 'buffalo',
+    date: '2026-10-27',
+    litres: '8.4',
+    fat: '7.6'
+  });
+  const [restockForm, setRestockForm] = useState({
+    item: 'Mustard Cake (Khal)',
+    quantityKg: '500',
+    amount: '15000'
+  });
 
   // Dynamic Two-Axis Pricing Calculator state
   const [calcFat, setCalcFat] = useState(7.8);
@@ -71,17 +85,120 @@ export default function App() {
     { id: 'Breeding & Health', label: 'Breeding & Health', icon: HeartPulse, target: '#breeding-health', badge: '3' },
   ];
 
-  // Last 7 days collection synced with DailyMilkSheetView (Oct 21 – Oct 27, 2026)
-  const weekData = [
-    { day: 'W', dateLabel: '21 Oct', yieldL: 471.1, buffaloL: 261.7, cowL: 209.4, amL: 252.6, pmL: 218.5, rev: 34547 },
-    { day: 'T', dateLabel: '22 Oct', yieldL: 474.0, buffaloL: 267.4, cowL: 206.6, amL: 253.2, pmL: 220.8, rev: 34858 },
-    { day: 'F', dateLabel: '23 Oct', yieldL: 476.9, buffaloL: 273.1, cowL: 203.8, amL: 253.8, pmL: 223.1, rev: 35646 },
-    { day: 'S', dateLabel: '24 Oct', yieldL: 471.2, buffaloL: 263.8, cowL: 207.4, amL: 252.4, pmL: 218.8, rev: 34603 },
-    { day: 'S', dateLabel: '25 Oct', yieldL: 474.1, buffaloL: 269.5, cowL: 204.6, amL: 253.0, pmL: 221.1, rev: 34914 },
-    { day: 'M', dateLabel: '26 Oct', yieldL: 477.0, buffaloL: 275.2, cowL: 201.8, amL: 253.6, pmL: 223.4, rev: 35702 },
-    { day: 'T', dateLabel: '27 Oct', yieldL: 480.1, buffaloL: 265.9, cowL: 214.2, amL: 252.2, pmL: 227.9, rev: 35188 },
-  ];
-  const activeDayData = weekData[selectedDayIdx] || weekData[6];
+  const [dashboardSummary, setDashboardSummary] = useState({
+    herdCount: 0,
+    totalMilkL: 0,
+    buffaloL: 0,
+    cowL: 0,
+    totalSalesRevenue: 0,
+    totalExpenses: 0,
+  });
+
+  // Last 7 days collection synced with DailyMilkSheetView
+  const [weekData, setWeekData] = useState([
+    { day: 'W', dateLabel: 'Day 1', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+    { day: 'T', dateLabel: 'Day 2', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+    { day: 'F', dateLabel: 'Day 3', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+    { day: 'S', dateLabel: 'Day 4', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+    { day: 'S', dateLabel: 'Day 5', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+    { day: 'M', dateLabel: 'Day 6', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+    { day: 'T', dateLabel: 'Day 7', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+  ]);
+
+  const refreshDashboard = (month = dashboardMonth) => {
+    setDashboardError('');
+    api.getDashboardSummary(month).then((summary) => {
+      if (summary) {
+        setDashboardSummary({
+          herdCount: summary.herdCount || 0,
+          totalMilkL: summary.totalMilkL || 0,
+          buffaloL: summary.buffaloL || 0,
+          cowL: summary.cowL || 0,
+          totalSalesRevenue: summary.totalSalesRevenue || 0,
+          totalExpenses: summary.totalExpenses || 0,
+        });
+        if (Array.isArray(summary.weekData) && summary.weekData.length > 0) {
+          setWeekData(summary.weekData);
+        } else {
+          setWeekData([
+            { day: 'W', dateLabel: 'Day 1', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+            { day: 'T', dateLabel: 'Day 2', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+            { day: 'F', dateLabel: 'Day 3', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+            { day: 'S', dateLabel: 'Day 4', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+            { day: 'S', dateLabel: 'Day 5', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+            { day: 'M', dateLabel: 'Day 6', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+            { day: 'T', dateLabel: 'Day 7', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 },
+          ]);
+        }
+      }
+    }).catch((err) => {
+      setDashboardError(err.message || 'Could not reach backend API');
+    });
+  };
+
+  useEffect(() => {
+    refreshDashboard(dashboardMonth);
+  }, [activeTab, dashboardMonth]);
+
+  const dashboardMonthLabel = (() => {
+    const [yr, mo] = dashboardMonth.split('-').map(Number);
+    const dt = new Date(yr || 2026, (mo || 10) - 1, 1);
+    return dt.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  })();
+
+  const handleQuickLogSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api.upsertMilkLog({
+        animalType: quickLogForm.animalType,
+        date: quickLogForm.date,
+        morningMilk: parseFloat(quickLogForm.litres) || 0,
+        morningFat: parseFloat(quickLogForm.fat) || 0,
+        eveningMilk: 0,
+        eveningFat: 0,
+        ratePerLiter: quickLogForm.animalType === 'cow' ? 60 : 84,
+      });
+      setShowQuickLogModal(false);
+      refreshDashboard(quickLogForm.date.slice(0, 7));
+    } catch (err) {
+      setDashboardError(err.message || 'Failed to save quick log');
+    }
+  };
+
+  const handleRestockSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api.createExpense({
+        id: Date.now(),
+        date: `${dashboardMonth}-27`,
+        item: restockForm.item,
+        category: 'Feed & Nutrition',
+        amount: parseFloat(restockForm.amount) || 0,
+        paidTo: 'Feed Supplier',
+        paymentMode: 'UPI / GPay',
+        status: 'Paid',
+        notes: `Restocked ${restockForm.quantityKg} kg`,
+      });
+      setShowRestockModal(false);
+      refreshDashboard(dashboardMonth);
+    } catch (err) {
+      setDashboardError(err.message || 'Failed to record feed restock');
+    }
+  };
+
+  const handleWithholdMilk = async () => {
+    try {
+      await api.updateAnimal(78, {
+        status: 'Under Treatment',
+        statusType: 'alert',
+        healthNotes: 'Mastitis suspect. Milk withheld after Strip Test alert.',
+      });
+    } catch {
+      // Ignore if #078 is not in DB yet
+    }
+    setShowStripTestModal(false);
+  };
+  const activeDayData = weekData[selectedDayIdx] || weekData[weekData.length - 1] || { day: '-', dateLabel: '—', yieldL: 0, buffaloL: 0, cowL: 0, amL: 0, pmL: 0, rev: 0 };
 
   const handleNavClick = (item) => {
     setActiveTab(item.id);
@@ -256,7 +373,7 @@ export default function App() {
               </span>
               <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
                 {activeTab === 'Buffalo Management' 
-                  ? '64 Animals' 
+                  ? `${dashboardSummary.herdCount} Animals` 
                   : activeTab === 'Daily Milk Collection' 
                     ? 'Monthly Register' 
                     : activeTab === 'Milk Sales & Dispatch'
@@ -279,10 +396,16 @@ export default function App() {
               />
             </div>
 
-            {/* Date Pill */}
+            {/* Month Selector Pill */}
             <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full text-xs font-semibold text-slate-700 border border-slate-200 shadow-sm">
               <Calendar className="w-3.5 h-3.5 text-slate-500" />
-              <span>27 Oct 2026</span>
+              <input
+                type="month"
+                value={dashboardMonth}
+                onChange={(e) => e.target.value && setDashboardMonth(e.target.value)}
+                className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
+                title="Select Dashboard Month"
+              />
             </div>
 
             <button className="p-1.5 rounded-full bg-white border border-slate-200 text-slate-600 shadow-sm hover:bg-slate-50">
@@ -305,6 +428,12 @@ export default function App() {
           <ExpenseManagementView />
         ) : (
           <div className="space-y-6">
+            {dashboardError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold px-4 py-2.5 rounded-2xl flex items-center justify-between">
+                <span>⚠️ {dashboardError}</span>
+                <button onClick={() => setDashboardError('')} className="text-rose-500 hover:text-rose-800"><X className="w-4 h-4" /></button>
+              </div>
+            )}
 
         {/* ======================================================================= */}
         {/* TOP EXECUTIVE SYNC STRIP (DAILY MILK COLLECTION + FARM EXPENSE LEDGER)  */}
@@ -317,17 +446,17 @@ export default function App() {
           >
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#E65100] to-[#FF5722]"></div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Oct 2026 Milk Collection</span>
+              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">{dashboardMonthLabel} Milk Collection</span>
               <span className="p-1.5 rounded-xl bg-orange-50 text-[#E65100] group-hover:scale-105 transition-transform">
                 <Droplets className="w-4 h-4" />
               </span>
             </div>
             <p className="text-xl sm:text-2xl font-black text-slate-900 mt-2 tracking-tight">
-              12,817.0 L
+              {dashboardSummary.totalMilkL.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-              <span className="bg-orange-50 text-orange-800 px-2 py-0.5 rounded-md border border-orange-200/60">🐃 7,239.6 L</span>
-              <span className="bg-blue-50 text-blue-800 px-2 py-0.5 rounded-md border border-blue-200/60">🐄 5,577.4 L</span>
+              <span className="bg-orange-50 text-orange-800 px-2 py-0.5 rounded-md border border-orange-200/60">🐃 {dashboardSummary.buffaloL.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L</span>
+              <span className="bg-blue-50 text-blue-800 px-2 py-0.5 rounded-md border border-blue-200/60">🐄 {dashboardSummary.cowL.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L</span>
             </div>
           </div>
 
@@ -338,17 +467,17 @@ export default function App() {
           >
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 to-indigo-600"></div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Gross Milk Revenue (Oct)</span>
+              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Gross Milk Revenue ({dashboardMonthLabel})</span>
               <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600 group-hover:scale-105 transition-transform">
                 <IndianRupee className="w-4 h-4" />
               </span>
             </div>
             <p className="text-xl sm:text-2xl font-black text-slate-900 mt-2 tracking-tight">
-              ₹9,44,358
+              ₹{dashboardSummary.totalSalesRevenue.toLocaleString('en-IN')}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-              <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">🐃 ₹84/L • 🐄 ₹60/L</span>
-              <span className="text-blue-700">Today: ₹35,188</span>
+              <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">Live Sales Ledger</span>
+              <span className="text-blue-700">Today: ₹{activeDayData.rev.toLocaleString('en-IN')}</span>
             </div>
           </div>
 
@@ -359,17 +488,17 @@ export default function App() {
           >
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-600 to-red-500"></div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Total Farm OPEX (Oct)</span>
+              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Total Farm OPEX ({dashboardMonthLabel})</span>
               <span className="p-1.5 rounded-xl bg-rose-50 text-rose-600 group-hover:scale-105 transition-transform">
                 <Receipt className="w-4 h-4" />
               </span>
             </div>
             <p className="text-xl sm:text-2xl font-black text-rose-700 mt-2 tracking-tight">
-              ₹2,24,799
+              ₹{dashboardSummary.totalExpenses.toLocaleString('en-IN')}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-              <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md border border-rose-200/60">17 Bills Paid</span>
-              <span className="text-slate-500">Feed 43.6% • Labor 30.9%</span>
+              <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md border border-rose-200/60">Live OPEX</span>
+              <span className="text-slate-500">MongoDB Synced</span>
             </div>
           </div>
 
@@ -380,17 +509,19 @@ export default function App() {
           >
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-600"></div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Net Farm Profit (Oct)</span>
+              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Net Farm Profit ({dashboardMonthLabel})</span>
               <span className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-105 transition-transform">
                 <TrendingUp className="w-4 h-4" />
               </span>
             </div>
             <p className="text-xl sm:text-2xl font-black text-emerald-700 mt-2 tracking-tight">
-              +₹7,19,559
+              {(dashboardSummary.totalSalesRevenue - dashboardSummary.totalExpenses) >= 0 ? '+' : ''}₹{(dashboardSummary.totalSalesRevenue - dashboardSummary.totalExpenses).toLocaleString('en-IN')}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-              <span className="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md border border-emerald-200/60">76.2% Margin</span>
-              <span className="text-slate-500">FY26: +₹95.92L</span>
+              <span className="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md border border-emerald-200/60">
+                {dashboardSummary.totalSalesRevenue > 0 ? `${(((dashboardSummary.totalSalesRevenue - dashboardSummary.totalExpenses) / dashboardSummary.totalSalesRevenue) * 100).toFixed(1)}%` : '0.0%'} Margin
+              </span>
+              <span className="text-slate-500">Herd: {dashboardSummary.herdCount}</span>
             </div>
           </div>
         </div>
@@ -990,11 +1121,11 @@ export default function App() {
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold text-sm text-slate-900">Farm Expense Management &amp; P&amp;L Reconciliation</h3>
                   <span className="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
-                    October 2026
+                    {dashboardMonthLabel}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400 font-medium">
-                  Live sync between Daily Milk Collection (₹9,44,358) and Farm Expense Ledger (₹2,24,799)
+                  Live sync between Milk Sales (₹{dashboardSummary.totalSalesRevenue.toLocaleString('en-IN')}) and Farm Expense Ledger (₹{dashboardSummary.totalExpenses.toLocaleString('en-IN')})
                 </p>
               </div>
             </div>
@@ -1028,11 +1159,11 @@ export default function App() {
               className="bg-slate-50 hover:bg-blue-50/40 p-3.5 rounded-xl border border-slate-200/80 cursor-pointer transition-colors flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
-                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Oct Gross Milk Sales</p>
+                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Gross Milk Sales ({dashboardMonthLabel})</p>
                 <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">🥛 Income</span>
               </div>
-              <p className="text-lg font-black text-slate-900 mt-1.5">₹9,44,358</p>
-              <p className="text-[10px] text-slate-500 font-semibold mt-0.5">🐃 ₹6,09,196 • 🐄 ₹3,35,457</p>
+              <p className="text-lg font-black text-slate-900 mt-1.5">₹{dashboardSummary.totalSalesRevenue.toLocaleString('en-IN')}</p>
+              <p className="text-[10px] text-slate-500 font-semibold mt-0.5">🐃 {dashboardSummary.buffaloL.toFixed(1)} L • 🐄 {dashboardSummary.cowL.toFixed(1)} L</p>
             </div>
 
             <div 
@@ -1040,11 +1171,11 @@ export default function App() {
               className="bg-rose-50/60 hover:bg-rose-50 p-3.5 rounded-xl border border-rose-200/80 cursor-pointer transition-colors flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
-                <p className="text-[10px] text-rose-700 font-bold uppercase tracking-wider">Oct Total Farm OPEX</p>
-                <span className="text-[10px] font-extrabold text-rose-700 bg-rose-100/80 px-1.5 py-0.5 rounded">🔻 17 Bills</span>
+                <p className="text-[10px] text-rose-700 font-bold uppercase tracking-wider">Total Farm OPEX ({dashboardMonthLabel})</p>
+                <span className="text-[10px] font-extrabold text-rose-700 bg-rose-100/80 px-1.5 py-0.5 rounded">🔻 Live</span>
               </div>
-              <p className="text-lg font-black text-rose-700 mt-1.5">₹2,24,799</p>
-              <p className="text-[10px] text-rose-600 font-semibold mt-0.5">7 Cost Centers • All Paid</p>
+              <p className="text-lg font-black text-rose-700 mt-1.5">₹{dashboardSummary.totalExpenses.toLocaleString('en-IN')}</p>
+              <p className="text-[10px] text-rose-600 font-semibold mt-0.5">MongoDB Synced OPEX</p>
             </div>
 
             <div 
@@ -1052,10 +1183,14 @@ export default function App() {
               className="bg-emerald-50/70 hover:bg-emerald-50 p-3.5 rounded-xl border border-emerald-200 cursor-pointer transition-colors flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
-                <p className="text-[10px] text-emerald-800 font-bold uppercase tracking-wider">Oct Net Farm Profit</p>
-                <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">76.2% Margin</span>
+                <p className="text-[10px] text-emerald-800 font-bold uppercase tracking-wider">Net Farm Profit ({dashboardMonthLabel})</p>
+                <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">
+                  {dashboardSummary.totalSalesRevenue > 0 ? `${(((dashboardSummary.totalSalesRevenue - dashboardSummary.totalExpenses) / dashboardSummary.totalSalesRevenue) * 100).toFixed(1)}%` : '0.0%'} Margin
+                </span>
               </div>
-              <p className="text-lg font-black text-emerald-700 mt-1.5">+₹7,19,559</p>
+              <p className="text-lg font-black text-emerald-700 mt-1.5">
+                {(dashboardSummary.totalSalesRevenue - dashboardSummary.totalExpenses) >= 0 ? '+' : ''}₹{(dashboardSummary.totalSalesRevenue - dashboardSummary.totalExpenses).toLocaleString('en-IN')}
+              </p>
               <p className="text-[10px] text-emerald-700 font-semibold mt-0.5">Sales − Operating Expenses</p>
             </div>
 
@@ -1164,24 +1299,52 @@ export default function App() {
 
             <h3 className="text-base font-bold text-slate-900 mb-4">Quick Log Yield</h3>
 
-            <form onSubmit={(e) => { e.preventDefault(); setShowQuickLogModal(false); }} className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold block mb-1">Buffalo Tag</label>
-                <select className="w-full border border-slate-300 rounded-xl p-2 bg-white font-medium">
-                  <option>#MUR-104 (Murrah)</option>
-                  <option>#BAN-112 (Banni)</option>
-                  <option>#JAF-055 (Jaffarabadi)</option>
-                </select>
+            <form onSubmit={handleQuickLogSubmit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold block mb-1">Animal Type</label>
+                  <select
+                    value={quickLogForm.animalType}
+                    onChange={(e) => setQuickLogForm({ ...quickLogForm, animalType: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2 bg-white font-medium"
+                  >
+                    <option value="buffalo">Buffalo</option>
+                    <option value="cow">Cow</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Date</label>
+                  <input
+                    type="date"
+                    value={quickLogForm.date}
+                    onChange={(e) => setQuickLogForm({ ...quickLogForm, date: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2 font-medium"
+                    required
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="font-semibold block mb-1">Liters</label>
-                  <input type="number" step="0.1" defaultValue="8.4" className="w-full border border-slate-300 rounded-xl p-2 font-bold" />
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={quickLogForm.litres}
+                    onChange={(e) => setQuickLogForm({ ...quickLogForm, litres: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2 font-bold"
+                    required
+                  />
                 </div>
                 <div>
                   <label className="font-semibold block mb-1">Fat %</label>
-                  <input type="number" step="0.1" defaultValue="7.6" className="w-full border border-slate-300 rounded-xl p-2 font-bold" />
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={quickLogForm.fat}
+                    onChange={(e) => setQuickLogForm({ ...quickLogForm, fat: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2 font-bold"
+                  />
                 </div>
               </div>
 
@@ -1205,23 +1368,45 @@ export default function App() {
 
             <h3 className="text-base font-bold text-slate-900 mb-4">Restock Feed</h3>
 
-            <form onSubmit={(e) => { e.preventDefault(); setShowRestockModal(false); }} className="space-y-3 text-xs">
+            <form onSubmit={handleRestockSubmit} className="space-y-3 text-xs">
               <div>
                 <label className="font-semibold block mb-1">Item</label>
-                <select className="w-full border border-slate-300 rounded-xl p-2 bg-white font-medium">
+                <select
+                  value={restockForm.item}
+                  onChange={(e) => setRestockForm({ ...restockForm, item: e.target.value })}
+                  className="w-full border border-slate-300 rounded-xl p-2 bg-white font-medium"
+                >
                   <option>Mustard Cake (Khal)</option>
                   <option>Dry Wheat Straw (Bhusa)</option>
                   <option>Green Fodder (Napier)</option>
                 </select>
               </div>
 
-              <div>
-                <label className="font-semibold block mb-1">Quantity (kg)</label>
-                <input type="number" defaultValue="500" className="w-full border border-slate-300 rounded-xl p-2 font-bold" />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold block mb-1">Quantity (kg)</label>
+                  <input
+                    type="number"
+                    value={restockForm.quantityKg}
+                    onChange={(e) => setRestockForm({ ...restockForm, quantityKg: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2 font-bold"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Bill Amount (₹)</label>
+                  <input
+                    type="number"
+                    value={restockForm.amount}
+                    onChange={(e) => setRestockForm({ ...restockForm, amount: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl p-2 font-bold"
+                    required
+                  />
+                </div>
               </div>
 
               <button type="submit" className="w-full bg-[#FF5722] text-white font-bold py-2.5 rounded-xl mt-2">
-                Add Stock
+                Add Stock &amp; Log Expense
               </button>
             </form>
           </div>
@@ -1247,7 +1432,7 @@ export default function App() {
               </p>
               <div className="pt-2 flex gap-2">
                 <button onClick={() => setShowStripTestModal(false)} className="flex-1 bg-slate-100 font-bold py-2 rounded-xl">Dismiss</button>
-                <button onClick={() => setShowStripTestModal(false)} className="flex-1 bg-red-600 text-white font-bold py-2 rounded-xl">Withhold Milk</button>
+                <button onClick={handleWithholdMilk} className="flex-1 bg-red-600 text-white font-bold py-2 rounded-xl">Withhold Milk</button>
               </div>
             </div>
           </div>
