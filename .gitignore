@@ -9,6 +9,7 @@ build/
 
 # Environment variables & agent secrets
 .agents/
+server/
 .env
 .env.local
 .env.development.local
